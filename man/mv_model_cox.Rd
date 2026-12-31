@@ -4,18 +4,21 @@
 \alias{mv_model_cox}
 \title{Creates a cox model.}
 \usage{
-mv_model_cox(formula, S0 = NULL)
+mv_model_cox(formula, S0 = NULL, t = NULL)
 }
 \arguments{
 \item{formula}{Formula of the model to calculate the \eqn{\beta \cdot X} values, including coefficients and means if needed.}
 
 \item{S0}{Value of the \eqn{S_0(t)} function for the time of study.}
+
+\item{t}{Prediction horizon, i.e. the time to which \code{S0} refers, in the same units as the follow-up time of the validation data. Every performance measure and recalibration is evaluated at \code{t}; events observed after \code{t} are not considered. If \code{NULL} the last observed time is used, which is only correct when the validation data are already censored at the horizon.}
 }
 \value{
 A model to be used along the package with the next characteristics that could be empty and will be generated with some other functions in the package.
 \itemize{
 \item \code{formula}: Formula of how the \eqn{\beta \cdot X} will be calculated.
 \item \code{S0}: Value of the \eqn{S_0(t)} function for the time of study.
+\item \code{t}: Prediction horizon.
 \item \code{predictions_imp}: \code{tibble} with the predictions for each of the imputed datasets.
 \item \code{predictions_agg}: \code{tibble} with the aggregated predictions for each patient.
 \item \code{recal_parameters}: \code{tibble} with the recalibration parameters needed.

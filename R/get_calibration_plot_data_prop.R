@@ -7,7 +7,7 @@
 #' @param model Model generated with [mv_model_cox()] or [mv_model_logreg()]. Needs the `predictions` parameter of the model, to generate it the function [calculate_predictions()] must be executed over the model. If we want to obtain also the recalibrated data the model must be initalize the recalibrated predictions with [calculate_predictions_recalibrated_type_1()] and [calculate_predictions_recalibrated_type_2()].
 #' @param data Data for what the observed predictions will be calculated.
 #' @param n_groups Number of groups that must be calculated.
-#' @param type Type of the predictions that the calibration plot data should be generated from: `"predictions_aggregated"`, `"predictions_recal_type_1"` or `"predictions_recal_type_2"`
+#' @param type Type of the predictions that the calibration plot data should be generated from: `"prediction"`, `"prediction_type_1"` or `"prediction_type_2"`
 #'
 #' @return `tibble` with the data ready to generate a calibration plot.
 #'
@@ -22,9 +22,9 @@
 #' @examples
 #' \dontrun{
 #' model |>
-#'   get_calibration_plot_data_surv(data = test_data, n_groups = 10, type = "predictions_aggregated")
+#'   get_calibration_plot_data_surv(data = test_data, n_groups = 10, type = "prediction")
 #' }
-get_calibration_plot_data_prop <- function(model, data, n_groups, type = "predictions_aggregated") {
+get_calibration_plot_data_prop <- function(model, data, n_groups, type = "prediction") {
   is_dichotomous <- \(x) is.numeric(x) && length(unique(x)) == 2
   error_message <- NULL
   if (!methods::is(model, "MiceExtVal")) {
@@ -104,7 +104,7 @@ get_calibration_plot_data_prop <- function(model, data, n_groups, type = "predic
     dplyr::summarise(
       predicted = mean(!!as.name(type)),
       observed = mean(!!dependent_variable),
-      se_observed = stats::sd(!!dependent_variable),
+      se_observed = sqrt(mean(!!dependent_variable) * (1 - mean(!!dependent_variable)) / dplyr::n()),
       ll = stats::binom.test(sum(!!dependent_variable), dplyr::n())[["conf.int"]][1],
       ul = stats::binom.test(sum(!!dependent_variable), dplyr::n())[["conf.int"]][2]
     )

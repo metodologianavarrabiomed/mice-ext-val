@@ -3,16 +3,18 @@
 #' @param data Dataset where all the data to plot is stored. It is recommended to be generated using [get_forestplot_data()]
 #' @param center x intercept to display a stripped vertical line, default `NULL`, no center.
 #' @param digits decimal digits for the table generation, default `3`
+#' @param output `"gt"` for an HTML table with the plots embedded or `"ggplot"` for a `ggplot2` object, suitable for printed documents.
 #' @param ... extra arguments passed to [ggplot2::theme()]. Different subplots are generated in different points of the code some changes could lead to different results than the expected output.
 #'
-#' @returns a C-Index forestplot stored in a `gt_tbl` table object
+#' @returns a C-Index forestplot stored in a `gt_tbl` table object or a `ggplot2` object
 #' @export
 #'
 #' @examples
 #' \dontrun{
 #' get_forestplot(data, 0.5)
 #' }
-get_forestplot <- function(data, center = NULL, digits = 3, ...) {
+get_forestplot <- function(data, center = NULL, digits = 3, output = c("gt", "ggplot"), ...) {
+  output <- match.arg(output)
   # assert dataset ----------------------------------------------------------
   error_message <- NULL
   if (!methods::is(data, "data.frame")) {
@@ -46,6 +48,10 @@ get_forestplot <- function(data, center = NULL, digits = 3, ...) {
 
   if (!is.null(error_message)) {
     cli::cli_abort(error_message)
+  }
+
+  if (output == "ggplot") {
+    return(get_forestplot_gg(data, center, digits, ...))
   }
 
   # generate the forestplot -------------------------------------------------
@@ -277,4 +283,38 @@ get_axis <- function(x_min, x_max, ...) {
     device = "svg",
     bg = "transparent"
   )
+}
+
+#' forestplot as a `ggplot2` object
+#'
+#' @noRd
+#' @keywords internal
+get_forestplot_gg <- function(data, center = NULL, digits = 3, ...) {
+  fmt <- paste0("%.", digits, "f (%.", digits, "f, %.", digits, "f)")
+  data <- data |>
+    dplyr::mutate(
+      label = sprintf(fmt, .data[["estimate"]], .data[["lower"]], .data[["upper"]]),
+      strat = factor(.data[["strat"]], levels = rev(unique(.data[["strat"]]))),
+      model = factor(.data[["model"]], levels = unique(.data[["model"]]))
+    )
+
+  p <- ggplot2::ggplot(data, ggplot2::aes(x = .data[["estimate"]], y = .data[["strat"]])) +
+    ggplot2::geom_pointrange(ggplot2::aes(xmin = .data[["lower"]], xmax = .data[["upper"]])) +
+    ggplot2::geom_text(ggplot2::aes(x = Inf, label = .data[["label"]]), hjust = 0, nudge_x = 0, size = 3.2) +
+    ggplot2::facet_grid(ggplot2::vars(.data[["model"]]), switch = "y") +
+    ggplot2::coord_cartesian(clip = "off") +
+    ggplot2::labs(x = NULL, y = NULL) +
+    ggplot2::theme_minimal() +
+    ggplot2::theme(
+      panel.grid.major.y = ggplot2::element_blank(),
+      strip.placement = "outside",
+      strip.text.y.left = ggplot2::element_text(angle = 0, face = "bold"),
+      plot.margin = ggplot2::margin(5, 45 + 27 * digits, 5, 5)
+    ) +
+    ggplot2::theme(...)
+
+  if (!is.null(center)) {
+    p <- p + ggplot2::geom_vline(xintercept = center, linetype = "dashed")
+  }
+  p
 }

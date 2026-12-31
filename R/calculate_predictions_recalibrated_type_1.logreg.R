@@ -78,9 +78,10 @@ calculate_predictions_recalibrated_type_1.logreg <- function(model, data, .progr
     dplyr::pull("alpha") |>
     mean()
 
-  model[["recal_parameters"]] <- dplyr::bind_rows(
+  model[["recal_parameters"]] <- update_recal_parameters(
     model[["recal_parameters"]],
-    tibble::tibble(param = "alpha_type_1", value = alpha_type_1)
+    param = "alpha_type_1",
+    value = alpha_type_1
   )
 
   # Calculates the type 1 recalibration

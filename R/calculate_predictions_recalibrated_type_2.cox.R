@@ -8,7 +8,7 @@
 #'
 #' \deqn{S_{0, \text{type 2}}(t)^{exp(\beta_{overall}(\beta \cdot X))}}
 #'
-#' where \eqn{S_{0, \text{type 2}}(t)} is estimated using a Weibull distribution and \eqn{\beta_{overall}} is estimated deriving a Cox model with \eqn{\beta \cdot X} as an unique covariate. Both parameters are estimated using the [get_recalibrate_params_type_2_cox()] function.
+#' where \eqn{S_{0, \text{type 2}}(t)} is the baseline survival at the horizon and \eqn{\beta_{overall}} the coefficient of a Cox model derived with \eqn{\beta \cdot X} as an unique covariate. Both parameters are estimated using the [get_recalibrate_params_type_2_cox()] function.
 #'
 #' @param model Model generated with [mv_model_cox()]. Needs the `predictions` parameter of the model, to generate it the function [calculate_predictions()] must be executed over the model.
 #' @param data External validation data. Multiple imputation dataset in long format.
@@ -60,16 +60,17 @@ calculate_predictions_recalibrated_type_2.cox <- function(model, data, .progress
       }
 
       # Obtains the data of the event variable
-      survival_data <- .x[[all.vars(model[["formula"]])[1]]]
+      survival_data <- outcome_at_horizon(.x[[all.vars(model[["formula"]])[1]]], model[["t"]])
       # Calculates the `betax` data
       betax <- model[["predictions_imp"]] |>
         dplyr::filter(.imp == .y[[".imp"]]) |>
         dplyr::pull(betax)
       # Calculates the type 2 recalibration params
       get_recalibrate_params_type_2_cox(
-        time = survival_data[, "time"],
-        event = survival_data[, "status"],
-        betax = betax
+        time = survival_data[["time"]],
+        event = survival_data[["status"]],
+        betax = betax,
+        t = survival_data[["t"]]
       )
     }) |>
     dplyr::bind_rows()
@@ -82,9 +83,10 @@ calculate_predictions_recalibrated_type_2.cox <- function(model, data, .progress
     dplyr::pull("beta_overall") |>
     mean()
 
-  model[["recal_parameters"]] <- dplyr::bind_rows(
+  model[["recal_parameters"]] <- update_recal_parameters(
     model[["recal_parameters"]],
-    tibble::tibble(param = c("S0_type_2", "beta_overall"), value = c(S0_type_2, beta_overall))
+    param = c("S0_type_2", "beta_overall"),
+    value = c(S0_type_2, beta_overall)
   )
 
   # Progress bar code

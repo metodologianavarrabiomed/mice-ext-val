@@ -54,16 +54,17 @@ calculate_predictions_recalibrated_type_1.cox <- function(model, data, .progress
       }
 
       # Obtains the data of the event variable
-      survival_data <- .x[[all.vars(model[["formula"]])[1]]]
+      survival_data <- outcome_at_horizon(.x[[all.vars(model[["formula"]])[1]]], model[["t"]])
       survival_predictions <- 1 - model[["predictions_imp"]] |>
         dplyr::filter(.imp == .y[[".imp"]]) |>
         dplyr::pull(prediction)
 
       # Calculates the `alpha` parameter value
       get_recalibrate_param_type_1_cox(
-        time = survival_data[, "time"],
-        event = survival_data[, "status"],
-        survival_predictions = survival_predictions
+        time = survival_data[["time"]],
+        event = survival_data[["status"]],
+        survival_predictions = survival_predictions,
+        t = survival_data[["t"]]
       )
     }) |>
     dplyr::bind_rows() |>
@@ -76,9 +77,10 @@ calculate_predictions_recalibrated_type_1.cox <- function(model, data, .progress
     cli::cli_progress_step("recalibrating predictions with type 1 recalibration", .envir = env)
   }
 
-  model[["recal_parameters"]] <- dplyr::bind_rows(
+  model[["recal_parameters"]] <- update_recal_parameters(
     model[["recal_parameters"]],
-    tibble::tibble(param = "alpha", value = alpha)
+    param = "alpha",
+    value = alpha
   )
 
   # Calculates the recalibrated type 1 predictions

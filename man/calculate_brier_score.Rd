@@ -26,13 +26,16 @@ calculate_brier_score(
 \description{
 The Brier Score is calculated using the formula \deqn{BS=\frac{1}{n}\sum_{t=1}^n{(f_t - o_t)^2}} where \eqn{n} is the population size, \eqn{f_t} is the predictions for the row \eqn{t} and \eqn{o_t} is the dichotomous observation for the row \eqn{t}.
 
-The function operates according to the chosen \code{model}: if the model is Cox, the survival variable is converted into a binary value (1 if the event occurred during follow-up, 0 otherwise), whereas for a logistic regression model, the dependent variable may already be binary or represent survival time; in the latter case, it is transformed into a binary variable using the same rule as in the Cox model.
+For a logistic regression model the outcome is dichotomous; if it is a \code{Surv} object its status is used. For a Cox model the outcome is the event status at the prediction horizon \code{t} of the model, and subjects censored before \code{t} are handled with inverse probability of censoring weights (Graf et al., 1999). When there is no censoring before \code{t} this is the formula above.
 
-The confidence interval is calculated by bootstrap resamples.
+The estimate is calculated in the validation data. The confidence interval is calculated by bootstrap resamples.
 }
 \examples{
 \dontrun{
 model |>
-  calculate_brier_score(data, type = "predictions_aggregated")
+  calculate_brier_score(data, type = "prediction")
 }
+}
+\references{
+Graf E, Schmoor C, Sauerbrei W, Schumacher M (1999). Assessment and comparison of prognostic classification schemes for survival data. Statistics in Medicine, 18(17-18), 2529-2545.
 }

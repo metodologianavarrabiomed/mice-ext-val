@@ -4,12 +4,7 @@
 \alias{get_calibration_plot_data_prop}
 \title{Generates the data needed for the calibration plot}
 \usage{
-get_calibration_plot_data_prop(
-  model,
-  data,
-  n_groups,
-  type = "predictions_aggregated"
-)
+get_calibration_plot_data_prop(model, data, n_groups, type = "prediction")
 }
 \arguments{
 \item{model}{Model generated with \code{\link[=mv_model_cox]{mv_model_cox()}} or \code{\link[=mv_model_logreg]{mv_model_logreg()}}. Needs the \code{predictions} parameter of the model, to generate it the function \code{\link[=calculate_predictions]{calculate_predictions()}} must be executed over the model. If we want to obtain also the recalibrated data the model must be initalize the recalibrated predictions with \code{\link[=calculate_predictions_recalibrated_type_1]{calculate_predictions_recalibrated_type_1()}} and \code{\link[=calculate_predictions_recalibrated_type_2]{calculate_predictions_recalibrated_type_2()}}.}
@@ -18,7 +13,7 @@ get_calibration_plot_data_prop(
 
 \item{n_groups}{Number of groups that must be calculated.}
 
-\item{type}{Type of the predictions that the calibration plot data should be generated from: \code{"predictions_aggregated"}, \code{"predictions_recal_type_1"} or \code{"predictions_recal_type_2"}}
+\item{type}{Type of the predictions that the calibration plot data should be generated from: \code{"prediction"}, \code{"prediction_type_1"} or \code{"prediction_type_2"}}
 }
 \value{
 \code{tibble} with the data ready to generate a calibration plot.\tabular{lcc}{
@@ -34,6 +29,6 @@ Generates the data needed for the calibration plot. The calibration plot needs t
 \examples{
 \dontrun{
 model |>
-  get_calibration_plot_data_surv(data = test_data, n_groups = 10, type = "predictions_aggregated")
+  get_calibration_plot_data_surv(data = test_data, n_groups = 10, type = "prediction")
 }
 }

@@ -27,7 +27,7 @@ After estimating the recalibration parameters in each of the imputed datasets th
 
 \deqn{S_{0, \text{type 2}}(t)^{exp(\beta_{overall}(\beta \cdot X))}}
 
-where \eqn{S_{0, \text{type 2}}(t)} is estimated using a Weibull distribution and \eqn{\beta_{overall}} is estimated deriving a Cox model with \eqn{\beta \cdot X} as an unique covariate. Both parameters are estimated using the \code{\link[=get_recalibrate_params_type_2_cox]{get_recalibrate_params_type_2_cox()}} function.
+where \eqn{S_{0, \text{type 2}}(t)} is the baseline survival at the horizon and \eqn{\beta_{overall}} the coefficient of a Cox model derived with \eqn{\beta \cdot X} as an unique covariate. Both parameters are estimated using the \code{\link[=get_recalibrate_params_type_2_cox]{get_recalibrate_params_type_2_cox()}} function.
 }
 \examples{
 set.seed(123)

@@ -7,7 +7,7 @@
 #' @param model Model generated with [mv_model_cox()] or [mv_model_logreg()]. Needs the `predictions` parameter of the model, to generate it the function [calculate_predictions()] must be executed over the model. If we want to obtain also the recalibrated data the model must be initalize the recalibrated predictions with [calculate_predictions_recalibrated_type_1()] and [calculate_predictions_recalibrated_type_2()].
 #' @param data Data for what the observed predictions will be calculated.
 #' @param n_groups Number of groups that must be calculated.
-#' @param type Type of the predictions that the calibration plot data should be generated from: `"predictions_aggregated"`, `"predictions_recal_type_1"` or `"predictions_recal_type_2"`
+#' @param type Type of the predictions that the calibration plot data should be generated from: `"prediction"`, `"prediction_type_1"` or `"prediction_type_2"`
 #'
 #' @return `tibble` with the data ready to generate a calibration plot.
 #'
@@ -22,9 +22,9 @@
 #' @examples
 #' \dontrun{
 #' model |>
-#'   get_calibration_plot_data_surv(data = test_data, n_groups = 10, type = "predictions_aggregated")
+#'   get_calibration_plot_data_surv(data = test_data, n_groups = 10, type = "prediction")
 #' }
-get_calibration_plot_data_surv <- function(model, data, n_groups, type = "predictions_aggregated") {
+get_calibration_plot_data_surv <- function(model, data, n_groups, type = "prediction") {
   error_message <- NULL
   if (!methods::is(model, "MiceExtVal")) {
     error_message <- c(error_message, "*" = cli::format_error("{.arg model} must be {.cls MiceExtVal}"))
@@ -75,7 +75,8 @@ get_calibration_plot_data_surv <- function(model, data, n_groups, type = "predic
     # Thus, `.imp` exists and have at least 1 imputed dataset.
     dplyr::select(dplyr::all_of(c("id", dependent_variable)))
 
-  # Select the variable that is used from the model
+  horizon <- outcome_at_horizon(original_data[[dependent_variable]], model[["t"]])[["t"]]
+
   model[["predictions_agg"]] |>
     # Generates the groups by the prediction variable and group by the generated group
     dplyr::mutate(group = dplyr::ntile(!!as.name(type), n_groups)) |>
@@ -83,20 +84,25 @@ get_calibration_plot_data_surv <- function(model, data, n_groups, type = "predic
     dplyr::group_by_at(dplyr::vars("group")) |>
     # Calculates the predicted and observed value for each of the predicted risk groups
     dplyr::group_map(~ {
-      .x[["survobj"]] <- survival::Surv(time = .x[[dependent_variable]][, "time"], event = .x[[dependent_variable]][, "status"])
-      # Estimates the observed risk inside the group
-      km <- survival::survfit(survobj ~ 1, data = .x)
-      return(
-        tibble::tibble(
-          bin = .y[["group"]],
-          predicted = mean(.x[[type]]),
-          # Should be calculated for a certain time given by the user.
-          observed = 1 - km[["surv"]][length(km[["surv"]])],
-          se_observed = km[["std.err"]][length(km[["std.err"]])],
-          # It could be that these values go outside the range [0, 1], so we should clip them to this range. It should be also an option the generation of the CI.
-          ll = max(0, observed - 1.96 * se_observed),
-          ul = min(1, observed + 1.96 * se_observed)
-        )
+      out <- outcome_at_horizon(.x[[dependent_variable]], horizon)
+      # Estimates the observed risk inside the group at the prediction horizon. The
+      # log-log interval is always inside [0, 1]
+      km <- survival::survfit(
+        survival::Surv(time, status) ~ 1,
+        data = data.frame(time = out[["time"]], status = out[["status"]]),
+        conf.type = "log-log"
+      ) |>
+        surv_at(horizon)
+
+      tibble::tibble(
+        bin = .y[["group"]],
+        predicted = mean(.x[[type]]),
+        observed = 1 - km[["surv"]],
+        # `summary.survfit` returns the standard error of the survival, whereas
+        # `survfit` stores the one of the cumulative hazard
+        se_observed = km[["std.err"]],
+        ll = 1 - km[["upper"]],
+        ul = 1 - km[["lower"]]
       )
     }) |>
     dplyr::bind_rows()

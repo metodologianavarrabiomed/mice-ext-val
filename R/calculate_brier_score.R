@@ -3,9 +3,9 @@
 #' @description
 #' The Brier Score is calculated using the formula \deqn{BS=\frac{1}{n}\sum_{t=1}^n{(f_t - o_t)^2}} where \eqn{n} is the population size, \eqn{f_t} is the predictions for the row \eqn{t} and \eqn{o_t} is the dichotomous observation for the row \eqn{t}.
 #'
-#' The function operates according to the chosen `model`: if the model is Cox, the survival variable is converted into a binary value (1 if the event occurred during follow-up, 0 otherwise), whereas for a logistic regression model, the dependent variable may already be binary or represent survival time; in the latter case, it is transformed into a binary variable using the same rule as in the Cox model.
+#' For a logistic regression model the outcome is dichotomous; if it is a `Surv` object its status is used. For a Cox model the outcome is the event status at the prediction horizon `t` of the model, and subjects censored before `t` are handled with inverse probability of censoring weights (Graf et al., 1999). When there is no censoring before `t` this is the formula above.
 #'
-#' The confidence interval is calculated by bootstrap resamples.
+#' The estimate is calculated in the validation data. The confidence interval is calculated by bootstrap resamples.
 #'
 #' @param model Model generated with [mv_model_cox()] or [mv_model_logreg()]. Needs the expected prediction parameter already calculated in the model. To generate the predictions you must use the function/s [calculate_predictions()], [calculate_predictions_recalibrated_type_1()] or [calculate_predictions_recalibrated_type_2()]
 #' @param data Data for what the observed predictions will be calculated.
@@ -13,14 +13,18 @@
 #' @param n_boot number of bootstrap resamples to calculate the Brier Score standar error.
 #' @param seed random seed generator
 #'
+#' @references
+#' Graf E, Schmoor C, Sauerbrei W, Schumacher M (1999). Assessment and comparison of prognostic classification schemes for survival data. Statistics in Medicine, 18(17-18), 2529-2545.
+#'
 #' @export
 #'
 #' @examples
 #' \dontrun{
 #' model |>
-#'   calculate_brier_score(data, type = "predictions_aggregated")
+#'   calculate_brier_score(data, type = "prediction")
 #' }
 calculate_brier_score <- function(model, data, type = c("prediction", "prediction_type_1", "prediction_type_2"), n_boot = 1000, seed = NULL) {
+  type <- type[1]
   is_dichotomous <- \(x) is.numeric(x) & length(unique(x)) == 2
   if (!is.null(seed)) set.seed(seed)
 
@@ -68,45 +72,50 @@ calculate_brier_score <- function(model, data, type = c("prediction", "predictio
   if (!is.null(error_message)) cli::cli_abort(error_message)
 
   # brier score calculation -------------------------------------------------
-  get_brier_score <- \(x, y) sum((x - y)**2) / length(y)
-  b_samp <- rsample::bootstraps(data = model[["predictions_agg"]], times = n_boot)
-  boot_bs_res <- purrr::map_dbl(
-    b_samp[["splits"]], ~ {
-      data <- rsample::analysis(.x) |>
-        dplyr::left_join(
-          data |>
-            dplyr::filter(data[[".imp"]] == 1) |>
-            dplyr::select(dplyr::all_of(c("id", dependent_variable))),
-          by = "id"
-        )
-
-      if (methods::is(data[[dependent_variable]], "Surv")) {
-        data[["out"]] <- data[[dependent_variable]][, "status"]
-      } else {
-        data[["out"]] <- data[[dependent_variable]]
-      }
-
-      get_brier_score(data[["prediction"]], data[["out"]])
+  # Cox: outcome at the horizon with inverse probability of censoring weights
+  # Logistic regression: dichotomous outcome, all the weights are one
+  get_brier_score <- function(d) {
+    y <- d[[dependent_variable]]
+    if (methods::is(model, "cox")) {
+      out <- outcome_at_horizon(y, model[["t"]])
+      if (is.null(model[["t"]])) out[["t"]] <- horizon
+      w <- ipc_weights(out[["time"]], out[["status"]], out[["t"]])
+      return(mean(w * (d[[type]] - out[["status"]])^2))
     }
+    if (methods::is(y, "Surv")) y <- y[, "status"]
+    mean((d[[type]] - y)^2)
+  }
+
+  brier_data <- model[["predictions_agg"]] |>
+    dplyr::left_join(
+      data |>
+        dplyr::filter(.data[[".imp"]] == 1) |>
+        dplyr::select(dplyr::all_of(c("id", dependent_variable))),
+      by = "id"
+    )
+  if (methods::is(model, "cox")) {
+    horizon <- outcome_at_horizon(brier_data[[dependent_variable]], model[["t"]])[["t"]]
+  }
+
+  boot_bs_res <- purrr::map_dbl(
+    rsample::bootstraps(data = brier_data, times = n_boot)[["splits"]],
+    ~ get_brier_score(rsample::analysis(.x))
   )
 
   # assign variable in the model --------------------------------------------
-  get_brier_score_attribute <- function(data) {
-    c(
-      "Estimate" = mean(data),
-      "95% CI L" = stats::quantile(data, 0.025) |> unname(),
-      "95% CI U" = stats::quantile(data, 0.975) |> unname(),
-      "P-val" = NA_real_
-    )
-  }
-
-  res <- get_brier_score_attribute(boot_bs_res)
+  # The estimate is the score in the validation data, not the bootstrap mean
+  res <- c(
+    "Estimate" = get_brier_score(brier_data),
+    "95% CI L" = stats::quantile(boot_bs_res, 0.025) |> unname(),
+    "95% CI U" = stats::quantile(boot_bs_res, 0.975) |> unname(),
+    "P-val" = NA_real_
+  )
 
   results_agg <- if (!is.null(model[["results_agg"]])) {
     switch(type,
-      "prediction" = model[["results_agg"]] |> dplyr::filter(name != "brier_score"),
-      "prediction_type_1" = model[["results_agg"]] |> dplyr::filter(name != "brier_score_type_1"),
-      "prediction_type_2" = model[["results_agg"]] |> dplyr::filter(name != "brier_score_type_2"),
+      "prediction" = model[["results_agg"]] |> dplyr::filter(.data[["name"]] != "brier_score"),
+      "prediction_type_1" = model[["results_agg"]] |> dplyr::filter(.data[["name"]] != "brier_score_type_1"),
+      "prediction_type_2" = model[["results_agg"]] |> dplyr::filter(.data[["name"]] != "brier_score_type_2"),
     )
   } else {
     model[["results_agg"]]

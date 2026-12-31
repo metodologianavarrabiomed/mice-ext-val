@@ -85,12 +85,10 @@ calculate_predictions_recalibrated_type_2.logreg <- function(model, data, .progr
   alpha_type_2 <- mean(recal_parameters[["alpha_type_2"]])
   beta_overall <- mean(recal_parameters[["beta_overall"]])
 
-  model[["recal_parameters"]] <- dplyr::bind_rows(
+  model[["recal_parameters"]] <- update_recal_parameters(
     model[["recal_parameters"]],
-    tibble::tibble(
-      param = c("alpha_type_2", "beta_overall"),
-      value = c(alpha_type_2, beta_overall)
-    )
+    param = c("alpha_type_2", "beta_overall"),
+    value = c(alpha_type_2, beta_overall)
   )
 
   # Calculates the type 2 recalibration

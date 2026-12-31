@@ -10,10 +10,12 @@
 #'
 #' @param formula Formula of the model to calculate the \eqn{\beta \cdot X} values, including coefficients and means if needed.
 #' @param S0 Value of the \eqn{S_0(t)} function for the time of study.
+#' @param t Prediction horizon, i.e. the time to which `S0` refers, in the same units as the follow-up time of the validation data. Every performance measure and recalibration is evaluated at `t`; events observed after `t` are not considered. If `NULL` the last observed time is used, which is only correct when the validation data are already censored at the horizon.
 #'
 #' @return A model to be used along the package with the next characteristics that could be empty and will be generated with some other functions in the package.
 #'   * `formula`: Formula of how the \eqn{\beta \cdot X} will be calculated.
 #'   * `S0`: Value of the \eqn{S_0(t)} function for the time of study.
+#'   * `t`: Prediction horizon.
 #'   * `predictions_imp`: `tibble` with the predictions for each of the imputed datasets.
 #'   * `predictions_agg`: `tibble` with the aggregated predictions for each patient.
 #'   * `recal_parameters`: `tibble` with the recalibration parameters needed.
@@ -30,7 +32,7 @@
 #'   S0 = 0.98765
 #' )
 #'
-mv_model_cox <- function(formula, S0 = NULL) {
+mv_model_cox <- function(formula, S0 = NULL, t = NULL) {
   # Checks preconditions
   error_message <- NULL
   if (!methods::is(formula, "formula")) {
@@ -41,12 +43,17 @@ mv_model_cox <- function(formula, S0 = NULL) {
     error_message <- c(error_message, "*" = cli::format_error("{.arg S0} must be of type `numeric`"))
   }
 
+  if (!is.null(t) && (!is.numeric(t) || length(t) != 1 || !isTRUE(t > 0))) {
+    error_message <- c(error_message, "*" = cli::format_error("{.arg t} must be a single positive `numeric`"))
+  }
+
   if (!is.null(error_message)) cli::cli_abort(error_message)
 
   # Creates an object
   object <- list(
     formula = formula,
     S0 = S0,
+    t = t,
     predictions_imp = NULL,
     predictions_agg = NULL,
     recal_parameters = NULL,

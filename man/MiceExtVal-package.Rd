@@ -21,7 +21,7 @@ Useful links:
 
 }
 \author{
-\strong{Maintainer}: Asier Ballesteros Domínguez \email{asier.ballesteros.dominguez@navarra.es} (\href{https://orcid.org/0000-0002-2195-4669}{ORCID})
+\strong{Maintainer}: Asier Ballesteros Dom<c3><ad>nguez \email{asier.ballesteros.dominguez@navarra.es} (\href{https://orcid.org/0000-0002-2195-4669}{ORCID})
 
 }
 \keyword{internal}
