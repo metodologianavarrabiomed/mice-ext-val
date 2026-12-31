@@ -65,14 +65,15 @@ calculate_auc <- function(model, data, .progress = FALSE) {
       tibble::tibble(
         .imp = .y[[".imp"]],
         estimate = auc_val |> as.numeric(),
-        se = sqrt(pROC::var(auc_val)) / sqrt(length(predictions))
+        # `pROC::var` is already the (DeLong) variance of the estimated AUC
+        se = sqrt(pROC::var(auc_val))
       )
     }) |>
     dplyr::bind_rows()
 
 
   results_imp <- if (!is.null(model[["results_imp"]])) {
-    model[["results_imp"]] |> dplyr::filter(name != "auc")
+    model[["results_imp"]] |> dplyr::filter(.data[["name"]] != "auc")
   } else {
     model[["results_imp"]]
   }
@@ -88,20 +89,19 @@ calculate_auc <- function(model, data, .progress = FALSE) {
     dplyr::pull("id") |>
     length()
 
-  auc <- psfmi::pool_RR(
+  auc <- pool_estimates(
     est = model_auc[["estimate"]],
     se = model_auc[["se"]],
-    n = n,
-    k = 1
+    n = n
   )
 
   # if (!is.null(model[["results_agg"]])) {
-  #   results_agg <- model[["results_agg"]] |> dplyr::filter(name != "auc")
+  #   results_agg <- model[["results_agg"]] |> dplyr::filter(.data[["name"]] != "auc")
   # } else {
   #   results_agg <- model[["results_agg"]]
   # }
   results_agg <- if (!is.null(model[["results_agg"]])) {
-    model[["results_agg"]] |> dplyr::filter(name != "auc")
+    model[["results_agg"]] |> dplyr::filter(.data[["name"]] != "auc")
   } else {
     model[["results_agg"]]
   }

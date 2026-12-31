@@ -14,14 +14,14 @@
 \item{.progress}{\code{TRUE} to render the progress bar \code{FALSE} otherwise.}
 }
 \value{
-A model with the parameter \code{prediction_type_1} added to \code{predictions_agg} and the parameter \code{alpha} stored in \code{recal_parameters}
+A model with the parameter \code{prediction_type_1} added to \code{predictions_imp} and \code{predictions_agg}, and the parameter \code{alpha} stored in \code{recal_parameters}
 \itemize{
-\item \code{predictions_agg}: stores now a new variable \code{prediction_type_1}
+\item \code{predictions_imp} and \code{predictions_agg}: store now a new variable \code{prediction_type_1}
 \item \code{alpha}: stored in \code{recal_parameters} and contains the \eqn{\alpha} recalibration parameter.
 }
 }
 \description{
-Using the function \code{\link[=get_recalibrate_param_type_1_cox]{get_recalibrate_param_type_1_cox()}} calculates the recalibration parameters in each of the imputed datasets stored in \code{data}. With all the parameters estimated aggregates them and calculates the recalibrated predictions with these aggregated parameters and the aggregated predictions.
+Using the function \code{\link[=get_recalibrate_param_type_1_cox]{get_recalibrate_param_type_1_cox()}} calculates the recalibration parameters in each of the imputed datasets stored in \code{data}. With all the parameters estimated aggregates them and calculates the recalibrated predictions of each imputation with these aggregated parameters. The predictions in \code{predictions_agg} are their average over the imputations.
 }
 \examples{
 set.seed(123)

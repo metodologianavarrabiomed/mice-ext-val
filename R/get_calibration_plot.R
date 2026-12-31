@@ -13,11 +13,11 @@
 #' @examples
 #' \dontrun{
 #' model |>
-#'   get_calibration_plot_data_surv(data, 10, type = "predictions_aggregated") |>
+#'   get_calibration_plot_data_surv(data, 10, type = "prediction") |>
 #'   get_calibration_plot()
 #'
 #' model |>
-#'   get_calibration_plot_data_prop(data, 10, type = "predictions_aggregated") |>
+#'   get_calibration_plot_data_prop(data, 10, type = "prediction") |>
 #'   get_calibration_plot()
 #' }
 get_calibration_plot <- function(data) {

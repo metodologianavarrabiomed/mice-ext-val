@@ -74,7 +74,7 @@ calculate_harrell_c_index <- function(model, data, .progress = FALSE) {
     dplyr::group_by_at(dplyr::vars(".imp")) |>
     dplyr::group_map(~ {
       # Obtain the data of the event variable
-      survival_data <- .x[[all.vars(model[["formula"]])[1]]]
+      survival_data <- outcome_at_horizon(.x[[all.vars(model[["formula"]])[1]]], model[["t"]])
 
       # Progress bar code
       if (.progress) {
@@ -87,7 +87,7 @@ calculate_harrell_c_index <- function(model, data, .progress = FALSE) {
           .imp == .y[[".imp"]]
         }) |> dplyr::pull(var = "prediction")),
         # Generates the outcome variable from `survival_data`
-        S = survival::Surv(time = survival_data[, "time"], event = survival_data[, "status"])
+        S = survival::Surv(time = survival_data[["time"]], event = survival_data[["status"]])
       )
 
       tibble::tibble(
@@ -99,7 +99,7 @@ calculate_harrell_c_index <- function(model, data, .progress = FALSE) {
     dplyr::bind_rows()
 
   results_imp <- if (!is.null(model[["results_imp"]])) {
-    model[["results_imp"]] |> dplyr::filter(name != "harrell_c_index")
+    model[["results_imp"]] |> dplyr::filter(.data[["name"]] != "harrell_c_index")
   } else {
     model[["results_imp"]]
   }
@@ -120,15 +120,14 @@ calculate_harrell_c_index <- function(model, data, .progress = FALSE) {
     length()
 
   # Aggregates the results using rubin rules and populates the `c_index` parameter in the model
-  c_index_agg <- psfmi::pool_RR(
+  c_index_agg <- pool_estimates(
     est = c_index_data[["estimate"]],
     se = c_index_data[["se"]],
-    n = n,
-    k = 1
+    n = n
   )
 
   results_agg <- if (!is.null(model[["results_agg"]])) {
-    model[["results_agg"]] |> dplyr::filter(name != "harrell_c_index")
+    model[["results_agg"]] |> dplyr::filter(.data[["name"]] != "harrell_c_index")
   } else {
     model[["results_agg"]]
   }

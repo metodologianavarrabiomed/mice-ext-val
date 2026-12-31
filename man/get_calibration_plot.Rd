@@ -18,11 +18,11 @@ Generates the calibration plot from the data needed to print it. This data is ge
 \examples{
 \dontrun{
 model |>
-  get_calibration_plot_data_surv(data, 10, type = "predictions_aggregated") |>
+  get_calibration_plot_data_surv(data, 10, type = "prediction") |>
   get_calibration_plot()
 
 model |>
-  get_calibration_plot_data_prop(data, 10, type = "predictions_aggregated") |>
+  get_calibration_plot_data_prop(data, 10, type = "prediction") |>
   get_calibration_plot()
 }
 }

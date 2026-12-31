@@ -2,12 +2,12 @@
 #' Generates the data needed for the calibration plot
 #'
 #' @description
-#' Generates the data needed for the calibration plot. The calibration plot needs to separate the model predictions by risk groups. First the function separates the predictions in `n_groups` then computes the mean value of the model predictions and also the observed value. The observed value is the estimated value at the study time estimated using the proportion of events in each group.
+#' Generates the data needed for the calibration plot. In each imputed dataset the subjects are divided into `n_groups` groups by their predicted risk, and the mean predicted risk and the observed risk of each group are calculated. Then the results of each group are pooled over the imputations (Wood et al., 2015). The observed risk is the proportion of events, with a Wilson confidence interval for multiply imputed data (Lott and Reiter, 2020).
 #'
 #' @param model Model generated with [mv_model_cox()] or [mv_model_logreg()]. Needs the `predictions` parameter of the model, to generate it the function [calculate_predictions()] must be executed over the model. If we want to obtain also the recalibrated data the model must be initalize the recalibrated predictions with [calculate_predictions_recalibrated_type_1()] and [calculate_predictions_recalibrated_type_2()].
 #' @param data Data for what the observed predictions will be calculated.
 #' @param n_groups Number of groups that must be calculated.
-#' @param type Type of the predictions that the calibration plot data should be generated from: `"predictions_aggregated"`, `"predictions_recal_type_1"` or `"predictions_recal_type_2"`
+#' @param type Type of the predictions that the calibration plot data should be generated from: `"prediction"`, `"prediction_type_1"` or `"prediction_type_2"`
 #'
 #' @return `tibble` with the data ready to generate a calibration plot.
 #'
@@ -17,14 +17,19 @@
 #' | ... | ... | ... |
 #' | n_group | 0.84 | 0.79 |
 #'
+#' @references
+#' Wood AM, Royston P, White IR (2015). The estimation and use of predictions for the assessment of model performance using large samples with multiply imputed data. Biometrical Journal, 57(4), 614-632.
+#'
+#' Lott A, Reiter JP (2020). Wilson confidence intervals for binomial proportions with multiple imputation for missing data. The American Statistician, 74(2), 109-115.
+#'
 #' @export
 #'
 #' @examples
 #' \dontrun{
 #' model |>
-#'   get_calibration_plot_data_surv(data = test_data, n_groups = 10, type = "predictions_aggregated")
+#'   get_calibration_plot_data_surv(data = test_data, n_groups = 10, type = "prediction")
 #' }
-get_calibration_plot_data_prop <- function(model, data, n_groups, type = "predictions_aggregated") {
+get_calibration_plot_data_prop <- function(model, data, n_groups, type = "prediction") {
   is_dichotomous <- \(x) is.numeric(x) && length(unique(x)) == 2
   error_message <- NULL
   if (!methods::is(model, "MiceExtVal")) {
@@ -81,31 +86,27 @@ get_calibration_plot_data_prop <- function(model, data, n_groups, type = "predic
   if (!is.null(error_message)) cli::cli_abort(error_message)
 
   # calculate calibration plot data -----------------------------------------
-  # We assume that the observed variable is completed and therefore the same in
-  # all the imputed datasets. If not we should generate the aggregated result
-  # using Rubin Rules.
-  original_data <- data |> dplyr::filter(.data[[".imp"]] == 1) |>
-    # We also assume that data is a `mice` imputed dataset in long format.
-    # Thus, `.imp` exists and have at least 1 imputed dataset.
-    dplyr::select(dplyr::all_of(c("id", dependent_variable)))
-
-  if (methods::is(original_data[[dependent_variable]], "Surv")) {
-    original_data[[dependent_variable]] <- original_data[[dependent_variable]][, "status"]
-  }
-
-  # Select the variable that is used from the model
-  dependent_variable <- as.name(dependent_variable)
-
-  model[["predictions_agg"]] |>
-    # Generates the groups by the prediction variable and group by the generated group
-    dplyr::left_join(original_data, by = "id") |>
-    dplyr::mutate(bin = dplyr::ntile(!!as.name(type), n_groups)) |>
-    dplyr::group_by_at("bin") |>
+  get_validation_data(model, data, type, surv = FALSE) |>
+    # Groups by predicted risk within each imputation
+    dplyr::group_by_at(".imp") |>
+    dplyr::mutate(bin = dplyr::ntile(.data[["pred"]], n_groups)) |>
+    dplyr::group_by_at(c("bin", ".imp")) |>
     dplyr::summarise(
-      predicted = mean(!!as.name(type)),
-      observed = mean(!!dependent_variable),
-      se_observed = stats::sd(!!dependent_variable),
-      ll = stats::binom.test(sum(!!dependent_variable), dplyr::n())[["conf.int"]][1],
-      ul = stats::binom.test(sum(!!dependent_variable), dplyr::n())[["conf.int"]][2]
-    )
+      predicted = mean(.data[["pred"]]), p = mean(.data[["status"]]), n = dplyr::n(),
+      .groups = "drop"
+    ) |>
+    # Pools the results of each group
+    dplyr::group_by_at("bin") |>
+    dplyr::group_map(~ {
+      pooled <- pool_proportion(.x[["p"]], .x[["n"]])
+      tibble::tibble(
+        bin = .y[["bin"]],
+        predicted = mean(.x[["predicted"]]),
+        observed = pooled[["est"]],
+        se_observed = pooled[["se"]],
+        ll = pooled[["lower"]],
+        ul = pooled[["upper"]]
+      )
+    }) |>
+    dplyr::bind_rows()
 }

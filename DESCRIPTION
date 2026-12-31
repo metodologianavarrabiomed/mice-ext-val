@@ -1,18 +1,19 @@
 Package: MiceExtVal
 Title: Tools for external validation in Multiple Imputation by Chained Equations methodology
-Version: 1.0.0
+Version: 1.1.0
 Authors@R: 
     person("Asier", "Ballesteros Domínguez", , "asier.ballesteros.dominguez@navarra.es", role = c("aut", "cre"),
            comment = c(ORCID = "0000-0002-2195-4669"))
-Description: This package allows the user to externally validate Cox and Logistic Regression models from the data that are usually reported in the articles. The package is formed by functions that allow the user to recalibrate the models and also obtain the discrimination and calibration performance while working with multiple imputed data.
+Description: Externally validates published Cox and logistic regression prediction models in multiply imputed datasets. The models are defined from the coefficients usually reported in the articles. The package calculates and pools their discrimination and overall performance, draws calibration plots and forest plots, and recalibrates the models to the validation population.
 URL: https://metodologianavarrabiomed.github.io/mice-ext-val
 BugReports: https://github.com/metodologianavarrabiomed/mice-ext-val/issues
-License: CC BY 4.0
+License: GPL-3
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 RoxygenNote: 7.3.3
 Suggests: 
     knitr,
+    mice (>= 3.16.0),
     quarto,
     testthat (>= 3.0.0),
     gtsummary (>= 2.0.4),
@@ -30,14 +31,15 @@ Imports:
     psfmi (>= 1.4.0),
     methods (>= 4.2.3),
     cli (>= 3.6.2),
-    rsample (>= 1.3),
     rlang (>= 1.1.4),
     pROC (>= 1.18),
     tidyr (>= 1.3.1),
     gt (>= 1.1.0),
-    glue(>= 1.8.0)
+    glue (>= 1.8.0),
+    stats,
+    utils
 Config/testthat/edition: 3
 Depends: 
-    R (>= 4.4.0)
+    R (>= 4.3.0)
 LazyData: true
 VignetteBuilder: quarto

@@ -7,8 +7,7 @@
 get_stratified_calibration_plot_surv(
   data,
   n_groups,
-  type = c("predictions_aggregated", "predictions_recal_type_1",
-    "predictions_recal_type_2"),
+  type = c("prediction", "prediction_type_1", "prediction_type_2"),
   ...
 )
 }
@@ -17,7 +16,7 @@ get_stratified_calibration_plot_surv(
 
 \item{n_groups}{number of points that should be displayed}
 
-\item{type}{Type of the predictions that the calibration plot data should be generated from: \code{"predictions_aggregated"}, \code{"predictions_recal_type_1"} or \code{"predictions_recal_type_2"}. The variable with the predictions need to be generated if it is not consider using the \code{\link[=calculate_predictions_recalibrated_type_1]{calculate_predictions_recalibrated_type_1()}} and \code{\link[=calculate_predictions_recalibrated_type_2]{calculate_predictions_recalibrated_type_2()}} functions.}
+\item{type}{Type of the predictions that the calibration plot data should be generated from: \code{"prediction"}, \code{"prediction_type_1"} or \code{"prediction_type_2"}. The variable with the predictions need to be generated if it is not consider using the \code{\link[=calculate_predictions_recalibrated_type_1]{calculate_predictions_recalibrated_type_1()}} and \code{\link[=calculate_predictions_recalibrated_type_2]{calculate_predictions_recalibrated_type_2()}} functions.}
 
 \item{...}{models that should be plotted in the stratified calibration plot. If they are a named paramter the name is used as strat}
 }

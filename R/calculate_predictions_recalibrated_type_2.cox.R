@@ -4,19 +4,19 @@
 #' @description
 #' This function calculates the type 2 recalibrated predictions for a Cox model. To help the recalibration of the model the function [get_recalibrate_params_type_2_cox()] is defined elsewhere in this package. Using this auxiliar function the recalibration parameters are calculated in each of the imputed datasets stored in `data` as a long dataset.
 #'
-#' After estimating the recalibration parameters in each of the imputed datasets they are aggregated by their mean to use them to recalibrate the predictions of the model. The type 2 recalibration needs from two parameters `S0_type_2` and `beta_overall`. These parameters are calculated with the [get_recalibrate_params_type_2_cox()] function. Once they are estimated, they are aggregated by the mean. Finally with the type 2 recalibration parameters and the aggregated predictions the type 2 recalibrated predictions are calculated.
+#' After estimating the recalibration parameters in each of the imputed datasets they are aggregated by their mean to use them to recalibrate the predictions of the model. The type 2 recalibration needs from two parameters `S0_type_2` and `beta_overall`. These parameters are calculated with the [get_recalibrate_params_type_2_cox()] function. Once they are estimated, they are aggregated by the mean. Finally the type 2 recalibrated predictions of each imputation are calculated with these parameters, and then averaged over the imputations.
 #'
 #' \deqn{S_{0, \text{type 2}}(t)^{exp(\beta_{overall}(\beta \cdot X))}}
 #'
-#' where \eqn{S_{0, \text{type 2}}(t)} is estimated using a Weibull distribution and \eqn{\beta_{overall}} is estimated deriving a Cox model with \eqn{\beta \cdot X} as an unique covariate. Both parameters are estimated using the [get_recalibrate_params_type_2_cox()] function.
+#' where \eqn{S_{0, \text{type 2}}(t)} is the baseline survival at the horizon and \eqn{\beta_{overall}} the coefficient of a Cox model derived with \eqn{\beta \cdot X} as an unique covariate. Both parameters are estimated using the [get_recalibrate_params_type_2_cox()] function.
 #'
 #' @param model Model generated with [mv_model_cox()]. Needs the `predictions` parameter of the model, to generate it the function [calculate_predictions()] must be executed over the model.
 #' @param data External validation data. Multiple imputation dataset in long format.
 #' @param .progress `TRUE` to render the progress bar `FALSE` otherwise.
 #'
-#' @return A model with the parameter `prediction_type_2` added to `predictions_agg` and the parameters `S0_type_2` and `beta_overall` stored in `recal_parameters`
+#' @return A model with the parameter `prediction_type_2` added to `predictions_imp` and `predictions_agg`, and the parameters `S0_type_2` and `beta_overall` stored in `recal_parameters`
 #'
-#'    * `predictions_agg`: stores now a new variable `prediction_type_2`
+#'    * `predictions_imp` and `predictions_agg`: store now a new variable `prediction_type_2`
 #'    * `S0_type_2` and `beta_overall` are stored in the `recal_parameters`.
 #' @exportS3Method calculate_predictions_recalibrated_type_2 cox
 #'
@@ -60,16 +60,17 @@ calculate_predictions_recalibrated_type_2.cox <- function(model, data, .progress
       }
 
       # Obtains the data of the event variable
-      survival_data <- .x[[all.vars(model[["formula"]])[1]]]
+      survival_data <- outcome_at_horizon(.x[[all.vars(model[["formula"]])[1]]], model[["t"]])
       # Calculates the `betax` data
       betax <- model[["predictions_imp"]] |>
         dplyr::filter(.imp == .y[[".imp"]]) |>
         dplyr::pull(betax)
       # Calculates the type 2 recalibration params
       get_recalibrate_params_type_2_cox(
-        time = survival_data[, "time"],
-        event = survival_data[, "status"],
-        betax = betax
+        time = survival_data[["time"]],
+        event = survival_data[["status"]],
+        betax = betax,
+        t = survival_data[["t"]]
       )
     }) |>
     dplyr::bind_rows()
@@ -82,9 +83,10 @@ calculate_predictions_recalibrated_type_2.cox <- function(model, data, .progress
     dplyr::pull("beta_overall") |>
     mean()
 
-  model[["recal_parameters"]] <- dplyr::bind_rows(
+  model[["recal_parameters"]] <- update_recal_parameters(
     model[["recal_parameters"]],
-    tibble::tibble(param = c("S0_type_2", "beta_overall"), value = c(S0_type_2, beta_overall))
+    param = c("S0_type_2", "beta_overall"),
+    value = c(S0_type_2, beta_overall)
   )
 
   # Progress bar code
@@ -94,10 +96,7 @@ calculate_predictions_recalibrated_type_2.cox <- function(model, data, .progress
   }
 
   # Calculates the recalibrated type 2 predictions
-  model[["predictions_agg"]] <- model[["predictions_agg"]] |>
-    dplyr::mutate(
-      prediction_type_2 = 1 - S0_type_2^exp(beta_overall * .data[["betax"]])
-    )
+  model <- add_recalibrated_predictions(model, "prediction_type_2", \(x) 1 - S0_type_2^exp(beta_overall * x[["betax"]]))
 
   # Progress bar code
   if (.progress) {

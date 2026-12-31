@@ -4,7 +4,12 @@
 \alias{get_recalibrate_param_type_1_cox}
 \title{Obtain the \eqn{\alpha} value for the recalibration.}
 \usage{
-get_recalibrate_param_type_1_cox(time, event, survival_predictions)
+get_recalibrate_param_type_1_cox(
+  time,
+  event,
+  survival_predictions,
+  t = max(time)
+)
 }
 \arguments{
 \item{time}{time of follow up for each patient, must be \code{time}}
@@ -12,6 +17,8 @@ get_recalibrate_param_type_1_cox(time, event, survival_predictions)
 \item{event}{if the patient suffers an event or not, must be \code{logical}}
 
 \item{survival_predictions}{survival predictions for each of the patients, must be \code{numeric}}
+
+\item{t}{prediction horizon}
 }
 \value{
 The \eqn{\alpha} value.
@@ -19,9 +26,9 @@ The \eqn{\alpha} value.
 \description{
 Obtains the recalibration parameters following the type 1 recalibration definition. Recalibrates the predictions with the type 1 recalibration The type 1 recalibration follows the guidelines presented by Crowson et al. (2016). The recalibration follows the next proposition to obtain an \eqn{\alpha} parameter that allow to recalibrate the predictions for the new validation dataset. The recalibration adjusts the incidence of event known by the model to the new dataset.
 
-The \eqn{\alpha} value of the recalibration is calculated as the difference between the survival basal function reported by the model with the mean value of the model predictions in the external validation cohort.
+The \eqn{\alpha} value is the difference, in the complementary log-log scale, between the survival observed at the horizon \eqn{t} in the validation cohort (Kaplan-Meier) and the mean predicted survival.
 
-\deqn{\alpha = S_{model}(t) - \text{mean predictions}}.
+\deqn{\alpha = log(-log(\hat{S}_{KM}(t))) - log(-log(\overline{S}_{pred}(t)))}
 }
 \examples{
 \dontrun{

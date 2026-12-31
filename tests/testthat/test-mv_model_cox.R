@@ -27,5 +27,5 @@ test_that("Formula are assigned properly", {
 
 test_that("All the parameters are assigned", {
   model <- make_cox_model(environment())
-  expect_named(model, c("formula", "S0", "predictions_imp", "predictions_agg", "recal_parameters", "results_imp", "results_agg"))
+  expect_named(model, c("formula", "S0", "t", "predictions_imp", "predictions_agg", "recal_parameters", "results_imp", "results_agg"))
 })

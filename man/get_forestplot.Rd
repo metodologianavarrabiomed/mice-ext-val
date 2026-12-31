@@ -4,7 +4,13 @@
 \alias{get_forestplot}
 \title{Function that generates a C-Index forestplot for the given data}
 \usage{
-get_forestplot(data, center = NULL, digits = 3, ...)
+get_forestplot(
+  data,
+  center = NULL,
+  digits = 3,
+  output = c("gt", "ggplot"),
+  ...
+)
 }
 \arguments{
 \item{data}{Dataset where all the data to plot is stored. It is recommended to be generated using \code{\link[=get_forestplot_data]{get_forestplot_data()}}}
@@ -13,10 +19,12 @@ get_forestplot(data, center = NULL, digits = 3, ...)
 
 \item{digits}{decimal digits for the table generation, default \code{3}}
 
+\item{output}{\code{"gt"} for an HTML table with the plots embedded or \code{"ggplot"} for a \code{ggplot2} object, suitable for printed documents.}
+
 \item{...}{extra arguments passed to \code{\link[ggplot2:theme]{ggplot2::theme()}}. Different subplots are generated in different points of the code some changes could lead to different results than the expected output.}
 }
 \value{
-a C-Index forestplot stored in a \code{gt_tbl} table object
+a C-Index forestplot stored in a \code{gt_tbl} table object or a \code{ggplot2} object
 }
 \description{
 Function that generates a C-Index forestplot for the given data

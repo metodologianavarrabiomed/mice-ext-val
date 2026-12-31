@@ -45,6 +45,15 @@ calculate_predictions.cox <- function(model, data, .progress = FALSE) {
     cli::cli_abort(error_message)
   }
 
+  # Without a horizon, events after the time `S0` refers to would be compared
+  # with predictions for a shorter period
+  if (is.null(model[["t"]])) {
+    cli::cli_inform(
+      c("i" = "The model has no prediction horizon {.arg t}: performance is evaluated at the last observed time."),
+      .frequency = "once", .frequency_id = "miceextval_no_horizon"
+    )
+  }
+
   if (.progress) {
     env <- rlang::env()
     cli::cli_progress_step("calculating betax predictions", spinner = TRUE, .envir = env)

@@ -6,7 +6,7 @@
 #'
 #' \deqn{log(\frac{p}{1 - p}) = \alpha + \beta_{overall} \cdot (\beta_0 + \beta_1 \cdot X_1 + \beta_2 \cdot X_2 + \dots + \beta_p \cdot X_p)}
 #'
-#' The parameters are estimated deriving a logistic regression model in each of the imputations using the model log-odds as only covariate. The coefficients of the model represent the parameter estimations and they are aggregated using the rubin rules. Then, the recalibrated predictions are calculated using these parameters and the aggregated log-odds.
+#' The parameters are estimated deriving a logistic regression model in each of the imputations using the model log-odds as only covariate. The coefficients of the model represent the parameter estimations and they are aggregated by their mean. Then, the recalibrated predictions of each imputation are calculated using these parameters, and averaged over the imputations.
 #'
 #' \deqn{\frac{1}{1 + e^{(-(\alpha + \beta_{overall}(\beta \cdot X)))}}}
 #'
@@ -14,9 +14,9 @@
 #' @param data Data for what the predictions must be recalibrated.
 #' @param .progress `TRUE` to render the progress bar `FALSE` otherwise.
 #'
-#' @return A model with the parameter `prediction_type_2` added to `predictions_agg` and the parameters `S0_type_2` and `beta_overall` stored in `recal_parameters`
+#' @return A model with the parameter `prediction_type_2` added to `predictions_imp` and `predictions_agg`, and the parameters `S0_type_2` and `beta_overall` stored in `recal_parameters`
 #'
-#'    * `predictions_agg`: stores now a new variable `prediction_type_2`
+#'    * `predictions_imp` and `predictions_agg`: store now a new variable `prediction_type_2`
 #'    * `alpha_type_2` and `beta_overall` are stored in the `recal_parameters`.
 #' @import mathjaxr
 #'
@@ -85,19 +85,14 @@ calculate_predictions_recalibrated_type_2.logreg <- function(model, data, .progr
   alpha_type_2 <- mean(recal_parameters[["alpha_type_2"]])
   beta_overall <- mean(recal_parameters[["beta_overall"]])
 
-  model[["recal_parameters"]] <- dplyr::bind_rows(
+  model[["recal_parameters"]] <- update_recal_parameters(
     model[["recal_parameters"]],
-    tibble::tibble(
-      param = c("alpha_type_2", "beta_overall"),
-      value = c(alpha_type_2, beta_overall)
-    )
+    param = c("alpha_type_2", "beta_overall"),
+    value = c(alpha_type_2, beta_overall)
   )
 
   # Calculates the type 2 recalibration
-  model[["predictions_agg"]] <- model[["predictions_agg"]] |>
-    dplyr::mutate(
-      prediction_type_2 = 1 / (1 + exp(-(alpha_type_2 + (beta_overall * .data[["betax"]]))))
-      )
+  model <- add_recalibrated_predictions(model, "prediction_type_2", \(x) stats::plogis(alpha_type_2 + beta_overall * x[["betax"]]))
 
   if (.progress) {
     cli::cli_progress_done(.envir = env)

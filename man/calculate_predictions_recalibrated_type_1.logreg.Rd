@@ -15,9 +15,9 @@
 \item{.progress}{\code{TRUE} to render the progress bar, \code{FALSE} otherwise.}
 }
 \value{
-A model with the parameter \code{prediction_type_1} added to \code{predictions_agg} and the parameter \code{alpha_type_1} stored in \code{recal_parameters}
+A model with the parameter \code{prediction_type_1} added to \code{predictions_imp} and \code{predictions_agg}, and the parameter \code{alpha_type_1} stored in \code{recal_parameters}
 \itemize{
-\item \code{predictions_agg}: stores now a new variable \code{prediction_type_1}
+\item \code{predictions_imp} and \code{predictions_agg}: store now a new variable \code{prediction_type_1}
 \item \code{alpha_type_1}: stores now the \eqn{\alpha} recalibration parameter.
 }
 }
@@ -26,7 +26,7 @@ Calculates the type 1 recalibrated predictions for a logistic regression model. 
 
 \deqn{log(\frac{p}{1 - p}) = \alpha + \beta_0 + \beta_1 \cdot X_1 + \beta_2 \cdot X_2 + \dots + \beta_p \cdot X_p}
 
-Thus, the predictions are updated by adjusting the \code{intercept} value in the model against the external validation data. The \eqn{\alpha} parameter is estimated in each of the imputed datasets by deriving a logistic regression model using the model log-odds as offset. The coefficients in all the models are aggregated using the mean. Using the aggregated parameter and the aggregated log-odds the new predictions are calculated as follows.
+Thus, the predictions are updated by adjusting the \code{intercept} value in the model against the external validation data. The \eqn{\alpha} parameter is estimated in each of the imputed datasets by deriving a logistic regression model using the model log-odds as offset. The coefficients in all the models are aggregated using the mean. Using the aggregated parameter and the log-odds of each imputation the new predictions are calculated as follows, and then averaged over the imputations.
 
 \deqn{\frac{1}{1 + e^{(-(\alpha + (\beta \cdot X)))}}}
 }
