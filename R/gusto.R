@@ -19,5 +19,13 @@
 #' @usage data(gusto)
 #' @format a dataset with 2188 rows and 9 variables
 #'
-#' @references Steyerberg, E.W. (2019). Updating for a New Setting. In: Clinical Prediction Models. Statistics for Biology and Health. Springer, Cham. https://doi.org/10.1007/978-3-030-16399-0_20
+#' @source Patients of the West region (region 1) of the GUSTO-I trial. The complete anonymized
+#' data of the trial (40830 patients) are distributed in the R package 'predtools' with a GPL
+#' license, <https://CRAN.R-project.org/package=predtools>.
+#'
+#' @references The GUSTO Investigators (1993). An international randomized trial comparing four
+#' thrombolytic strategies for acute myocardial infarction. The New England Journal of Medicine,
+#' 329(10), 673-682. https://doi.org/10.1056/NEJM199309023291001
+#'
+#' Steyerberg, E.W. (2019). Updating for a New Setting. In: Clinical Prediction Models. Statistics for Biology and Health. Springer, Cham. https://doi.org/10.1007/978-3-030-16399-0_20
 "gusto"

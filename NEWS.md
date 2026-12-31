@@ -57,6 +57,7 @@ overestimate the performance.
   the Rotterdam data and validated in the GBSG data of the `survival` package. The previous
   one compared predictions at 10 years with a follow-up of 24 years.
 * The vignette with a dichotomous outcome has been updated to the new results.
+* The documentation of `gusto` gives the source of the data and the reference of the trial.
 
 ## Other
 
