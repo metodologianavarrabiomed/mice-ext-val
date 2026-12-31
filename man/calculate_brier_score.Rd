@@ -19,16 +19,19 @@ calculate_brier_score(
 
 \item{type}{Type of the predictions that the calibration plot data should be generated from: \code{"prediction"}, \code{"prediction_type_1"} or \code{"prediction_type_2"}}
 
-\item{n_boot}{number of bootstrap resamples to calculate the Brier Score standar error.}
+\item{n_boot}{number of bootstrap resamples to calculate the standard error of the Brier score.}
 
 \item{seed}{random seed generator}
+}
+\value{
+The \code{model} with the Brier score of each imputation in \code{results_imp} and the pooled one in \code{results_agg}.
 }
 \description{
 The Brier Score is calculated using the formula \deqn{BS=\frac{1}{n}\sum_{t=1}^n{(f_t - o_t)^2}} where \eqn{n} is the population size, \eqn{f_t} is the predictions for the row \eqn{t} and \eqn{o_t} is the dichotomous observation for the row \eqn{t}.
 
 For a logistic regression model the outcome is dichotomous; if it is a \code{Surv} object its status is used. For a Cox model the outcome is the event status at the prediction horizon \code{t} of the model, and subjects censored before \code{t} are handled with inverse probability of censoring weights (Graf et al., 1999). When there is no censoring before \code{t} this is the formula above.
 
-The estimate is calculated in the validation data. The confidence interval is calculated by bootstrap resamples.
+The score is calculated in each imputed dataset and pooled with Rubin's rules, as recommended by Wood et al. (2015); the score of the predictions averaged over the imputations can overestimate the performance. The standard error in each imputed dataset is obtained by bootstrap, with the same resamples of subjects in all of them.
 }
 \examples{
 \dontrun{
@@ -37,5 +40,7 @@ model |>
 }
 }
 \references{
+Wood AM, Royston P, White IR (2015). The estimation and use of predictions for the assessment of model performance using large samples with multiply imputed data. Biometrical Journal, 57(4), 614-632.
+
 Graf E, Schmoor C, Sauerbrei W, Schumacher M (1999). Assessment and comparison of prognostic classification schemes for survival data. Statistics in Medicine, 18(17-18), 2529-2545.
 }

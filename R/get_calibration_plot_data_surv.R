@@ -2,7 +2,7 @@
 #' Generates the data needed for the calibration plot
 #'
 #' @description
-#' Generates the data needed for the calibration plot. The calibration plot needs to separate the model predictions by risk groups. First the function separates the predictions in `n_groups` then computes the mean value of the model predictions and also the observed value. The observed value is the estimated value at the study time estimated using a Kaplan-Meier estimator.
+#' Generates the data needed for the calibration plot. In each imputed dataset the subjects are divided into `n_groups` groups by their predicted risk, and the mean predicted risk and the observed risk of each group are calculated. Then the results of each group are pooled over the imputations (Wood et al., 2015). The observed risk is the Kaplan-Meier estimate at the prediction horizon `t` of the model, pooled after the complementary log-log transformation (Marshall et al., 2009).
 #'
 #' @param model Model generated with [mv_model_cox()] or [mv_model_logreg()]. Needs the `predictions` parameter of the model, to generate it the function [calculate_predictions()] must be executed over the model. If we want to obtain also the recalibrated data the model must be initalize the recalibrated predictions with [calculate_predictions_recalibrated_type_1()] and [calculate_predictions_recalibrated_type_2()].
 #' @param data Data for what the observed predictions will be calculated.
@@ -16,6 +16,11 @@
 #' | 1 | 0.03 | 0.05 |
 #' | ... | ... | ... |
 #' | n_group | 0.84 | 0.79 |
+#'
+#' @references
+#' Wood AM, Royston P, White IR (2015). The estimation and use of predictions for the assessment of model performance using large samples with multiply imputed data. Biometrical Journal, 57(4), 614-632.
+#'
+#' Marshall A, Altman DG, Holder RL, Royston P (2009). Combining estimates of interest in prognostic modelling studies after multiple imputation: current practice and guidelines. BMC Medical Research Methodology, 9, 57.
 #'
 #' @export
 #'
@@ -67,42 +72,41 @@ get_calibration_plot_data_surv <- function(model, data, n_groups, type = "predic
 
   if (!is.null(error_message)) cli::cli_abort(error_message)
 
-  # We assume that the observed variable is completed and therefore the same in
-  # all the imputed datasets. If not we should generate the aggregated result
-  # using Rubin Rules.
-  original_data <- data |> dplyr::filter(.data[[".imp"]] == 1) |>
-    # We also assume that data is a `mice` imputed dataset in long format.
-    # Thus, `.imp` exists and have at least 1 imputed dataset.
-    dplyr::select(dplyr::all_of(c("id", dependent_variable)))
+  validation_data <- get_validation_data(model, data, type, surv = TRUE)
+  horizon <- attr(validation_data, "t")
 
-  horizon <- outcome_at_horizon(original_data[[dependent_variable]], model[["t"]])[["t"]]
-
-  model[["predictions_agg"]] |>
-    # Generates the groups by the prediction variable and group by the generated group
-    dplyr::mutate(group = dplyr::ntile(!!as.name(type), n_groups)) |>
-    dplyr::left_join(original_data, by = "id") |>
-    dplyr::group_by_at(dplyr::vars("group")) |>
-    # Calculates the predicted and observed value for each of the predicted risk groups
+  validation_data |>
+    # Groups by predicted risk within each imputation
+    dplyr::group_by_at(".imp") |>
+    dplyr::mutate(bin = dplyr::ntile(.data[["pred"]], n_groups)) |>
+    dplyr::group_by_at(c("bin", ".imp")) |>
     dplyr::group_map(~ {
-      out <- outcome_at_horizon(.x[[dependent_variable]], horizon)
-      # Estimates the observed risk inside the group at the prediction horizon. The
-      # log-log interval is always inside [0, 1]
-      km <- survival::survfit(
-        survival::Surv(time, status) ~ 1,
-        data = data.frame(time = out[["time"]], status = out[["status"]]),
-        conf.type = "log-log"
-      ) |>
+      # Estimates the observed risk inside the group at the prediction horizon.
+      # `summary` gives the standard error of the survival; the one stored by
+      # `survfit` is that of the cumulative hazard
+      km <- survival::survfit(survival::Surv(time, status) ~ 1, data = .x) |>
         surv_at(horizon)
-
       tibble::tibble(
-        bin = .y[["group"]],
-        predicted = mean(.x[[type]]),
-        observed = 1 - km[["surv"]],
-        # `summary.survfit` returns the standard error of the survival, whereas
-        # `survfit` stores the one of the cumulative hazard
-        se_observed = km[["std.err"]],
-        ll = 1 - km[["upper"]],
-        ul = 1 - km[["lower"]]
+        bin = .y[["bin"]],
+        predicted = mean(.x[["pred"]]),
+        surv = km[["surv"]],
+        se = km[["std.err"]],
+        n = nrow(.x),
+        n_known = sum(.x[["status"]] == 1 | .x[["time"]] >= horizon)
+      )
+    }) |>
+    dplyr::bind_rows() |>
+    # Pools the results of each group
+    dplyr::group_by_at("bin") |>
+    dplyr::group_map(~ {
+      pooled <- pool_km_risk(.x[["surv"]], .x[["se"]], .x[["n"]], .x[["n_known"]])
+      tibble::tibble(
+        bin = .y[["bin"]],
+        predicted = mean(.x[["predicted"]]),
+        observed = pooled[["est"]],
+        se_observed = pooled[["se"]],
+        ll = pooled[["lower"]],
+        ul = pooled[["upper"]]
       )
     }) |>
     dplyr::bind_rows()

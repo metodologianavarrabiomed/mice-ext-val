@@ -24,11 +24,16 @@ get_calibration_plot_data_prop(model, data, n_groups, type = "prediction")
 }
 }
 \description{
-Generates the data needed for the calibration plot. The calibration plot needs to separate the model predictions by risk groups. First the function separates the predictions in \code{n_groups} then computes the mean value of the model predictions and also the observed value. The observed value is the estimated value at the study time estimated using the proportion of events in each group.
+Generates the data needed for the calibration plot. In each imputed dataset the subjects are divided into \code{n_groups} groups by their predicted risk, and the mean predicted risk and the observed risk of each group are calculated. Then the results of each group are pooled over the imputations (Wood et al., 2015). The observed risk is the proportion of events, with a Wilson confidence interval for multiply imputed data (Lott and Reiter, 2020).
 }
 \examples{
 \dontrun{
 model |>
   get_calibration_plot_data_surv(data = test_data, n_groups = 10, type = "prediction")
 }
+}
+\references{
+Wood AM, Royston P, White IR (2015). The estimation and use of predictions for the assessment of model performance using large samples with multiply imputed data. Biometrical Journal, 57(4), 614-632.
+
+Lott A, Reiter JP (2020). Wilson confidence intervals for binomial proportions with multiple imputation for missing data. The American Statistician, 74(2), 109-115.
 }

@@ -4,7 +4,7 @@
 #' @description
 #' This function calculates the type 2 recalibrated predictions for a Cox model. To help the recalibration of the model the function [get_recalibrate_params_type_2_cox()] is defined elsewhere in this package. Using this auxiliar function the recalibration parameters are calculated in each of the imputed datasets stored in `data` as a long dataset.
 #'
-#' After estimating the recalibration parameters in each of the imputed datasets they are aggregated by their mean to use them to recalibrate the predictions of the model. The type 2 recalibration needs from two parameters `S0_type_2` and `beta_overall`. These parameters are calculated with the [get_recalibrate_params_type_2_cox()] function. Once they are estimated, they are aggregated by the mean. Finally with the type 2 recalibration parameters and the aggregated predictions the type 2 recalibrated predictions are calculated.
+#' After estimating the recalibration parameters in each of the imputed datasets they are aggregated by their mean to use them to recalibrate the predictions of the model. The type 2 recalibration needs from two parameters `S0_type_2` and `beta_overall`. These parameters are calculated with the [get_recalibrate_params_type_2_cox()] function. Once they are estimated, they are aggregated by the mean. Finally the type 2 recalibrated predictions of each imputation are calculated with these parameters, and then averaged over the imputations.
 #'
 #' \deqn{S_{0, \text{type 2}}(t)^{exp(\beta_{overall}(\beta \cdot X))}}
 #'
@@ -14,9 +14,9 @@
 #' @param data External validation data. Multiple imputation dataset in long format.
 #' @param .progress `TRUE` to render the progress bar `FALSE` otherwise.
 #'
-#' @return A model with the parameter `prediction_type_2` added to `predictions_agg` and the parameters `S0_type_2` and `beta_overall` stored in `recal_parameters`
+#' @return A model with the parameter `prediction_type_2` added to `predictions_imp` and `predictions_agg`, and the parameters `S0_type_2` and `beta_overall` stored in `recal_parameters`
 #'
-#'    * `predictions_agg`: stores now a new variable `prediction_type_2`
+#'    * `predictions_imp` and `predictions_agg`: store now a new variable `prediction_type_2`
 #'    * `S0_type_2` and `beta_overall` are stored in the `recal_parameters`.
 #' @exportS3Method calculate_predictions_recalibrated_type_2 cox
 #'
@@ -96,10 +96,7 @@ calculate_predictions_recalibrated_type_2.cox <- function(model, data, .progress
   }
 
   # Calculates the recalibrated type 2 predictions
-  model[["predictions_agg"]] <- model[["predictions_agg"]] |>
-    dplyr::mutate(
-      prediction_type_2 = 1 - S0_type_2^exp(beta_overall * .data[["betax"]])
-    )
+  model <- add_recalibrated_predictions(model, "prediction_type_2", \(x) 1 - S0_type_2^exp(beta_overall * x[["betax"]]))
 
   # Progress bar code
   if (.progress) {

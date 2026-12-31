@@ -2,15 +2,15 @@
 #' Calculates the type 1 recalibrated predictions
 #'
 #' @description
-#' Using the function [get_recalibrate_param_type_1_cox()] calculates the recalibration parameters in each of the imputed datasets stored in `data`. With all the parameters estimated aggregates them and calculates the recalibrated predictions with these aggregated parameters and the aggregated predictions.
+#' Using the function [get_recalibrate_param_type_1_cox()] calculates the recalibration parameters in each of the imputed datasets stored in `data`. With all the parameters estimated aggregates them and calculates the recalibrated predictions of each imputation with these aggregated parameters. The predictions in `predictions_agg` are their average over the imputations.
 #'
 #' @param model Model generated with [mv_model_cox()]. Needs the `prediction_agg` and `predictions_imp` parameters of the model, to generate it, the function [calculate_predictions()] must be executed over the model.
 #' @param data External validation data. Multiple imputation dataset in long format.
 #' @param .progress `TRUE` to render the progress bar `FALSE` otherwise.
 #'
-#' @return A model with the parameter `prediction_type_1` added to `predictions_agg` and the parameter `alpha` stored in `recal_parameters`
+#' @return A model with the parameter `prediction_type_1` added to `predictions_imp` and `predictions_agg`, and the parameter `alpha` stored in `recal_parameters`
 #'
-#'    * `predictions_agg`: stores now a new variable `prediction_type_1`
+#'    * `predictions_imp` and `predictions_agg`: store now a new variable `prediction_type_1`
 #'    * `alpha`: stored in `recal_parameters` and contains the \eqn{\alpha} recalibration parameter.
 #'
 #' @exportS3Method calculate_predictions_recalibrated_type_1 cox
@@ -84,10 +84,7 @@ calculate_predictions_recalibrated_type_1.cox <- function(model, data, .progress
   )
 
   # Calculates the recalibrated type 1 predictions
-  model[["predictions_agg"]] <- model[["predictions_agg"]] |>
-    dplyr::mutate(
-      prediction_type_1 = 1 - exp(-exp(alpha + log(-log(1 - .data[["prediction"]]))))
-    )
+  model <- add_recalibrated_predictions(model, "prediction_type_1", \(x) 1 - exp(-exp(alpha + log(-log(1 - x[["prediction"]])))))
 
   if (.progress) {
     cli::cli_progress_done(.envir = env)

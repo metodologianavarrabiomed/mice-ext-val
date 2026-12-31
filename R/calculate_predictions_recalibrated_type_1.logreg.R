@@ -6,7 +6,7 @@
 #'
 #' \deqn{log(\frac{p}{1 - p}) = \alpha + \beta_0 + \beta_1 \cdot X_1 + \beta_2 \cdot X_2 + \dots + \beta_p \cdot X_p}
 #'
-#' Thus, the predictions are updated by adjusting the `intercept` value in the model against the external validation data. The \eqn{\alpha} parameter is estimated in each of the imputed datasets by deriving a logistic regression model using the model log-odds as offset. The coefficients in all the models are aggregated using the mean. Using the aggregated parameter and the aggregated log-odds the new predictions are calculated as follows.
+#' Thus, the predictions are updated by adjusting the `intercept` value in the model against the external validation data. The \eqn{\alpha} parameter is estimated in each of the imputed datasets by deriving a logistic regression model using the model log-odds as offset. The coefficients in all the models are aggregated using the mean. Using the aggregated parameter and the log-odds of each imputation the new predictions are calculated as follows, and then averaged over the imputations.
 #'
 #' \deqn{\frac{1}{1 + e^{(-(\alpha + (\beta \cdot X)))}}}
 #'
@@ -14,9 +14,9 @@
 #' @param data Data for what the predictions must be recalibrated.
 #' @param .progress `TRUE` to render the progress bar, `FALSE` otherwise.
 #'
-#' @return A model with the parameter `prediction_type_1` added to `predictions_agg` and the parameter `alpha_type_1` stored in `recal_parameters`
+#' @return A model with the parameter `prediction_type_1` added to `predictions_imp` and `predictions_agg`, and the parameter `alpha_type_1` stored in `recal_parameters`
 #'
-#'    * `predictions_agg`: stores now a new variable `prediction_type_1`
+#'    * `predictions_imp` and `predictions_agg`: store now a new variable `prediction_type_1`
 #'    * `alpha_type_1`: stores now the \eqn{\alpha} recalibration parameter.
 #' @import mathjaxr
 #'
@@ -85,10 +85,7 @@ calculate_predictions_recalibrated_type_1.logreg <- function(model, data, .progr
   )
 
   # Calculates the type 1 recalibration
-  model[["predictions_agg"]] <- model[["predictions_agg"]] |>
-    dplyr::mutate(
-    prediction_type_1 = 1 / (1 + exp(-(.data[["betax"]] + alpha_type_1)))
-      )
+  model <- add_recalibrated_predictions(model, "prediction_type_1", \(x) stats::plogis(alpha_type_1 + x[["betax"]]))
 
   if (.progress) {
     cli::cli_progress_done(.envir = env)

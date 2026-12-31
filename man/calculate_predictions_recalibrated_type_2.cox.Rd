@@ -14,16 +14,16 @@
 \item{.progress}{\code{TRUE} to render the progress bar \code{FALSE} otherwise.}
 }
 \value{
-A model with the parameter \code{prediction_type_2} added to \code{predictions_agg} and the parameters \code{S0_type_2} and \code{beta_overall} stored in \code{recal_parameters}
+A model with the parameter \code{prediction_type_2} added to \code{predictions_imp} and \code{predictions_agg}, and the parameters \code{S0_type_2} and \code{beta_overall} stored in \code{recal_parameters}
 \itemize{
-\item \code{predictions_agg}: stores now a new variable \code{prediction_type_2}
+\item \code{predictions_imp} and \code{predictions_agg}: store now a new variable \code{prediction_type_2}
 \item \code{S0_type_2} and \code{beta_overall} are stored in the \code{recal_parameters}.
 }
 }
 \description{
 This function calculates the type 2 recalibrated predictions for a Cox model. To help the recalibration of the model the function \code{\link[=get_recalibrate_params_type_2_cox]{get_recalibrate_params_type_2_cox()}} is defined elsewhere in this package. Using this auxiliar function the recalibration parameters are calculated in each of the imputed datasets stored in \code{data} as a long dataset.
 
-After estimating the recalibration parameters in each of the imputed datasets they are aggregated by their mean to use them to recalibrate the predictions of the model. The type 2 recalibration needs from two parameters \code{S0_type_2} and \code{beta_overall}. These parameters are calculated with the \code{\link[=get_recalibrate_params_type_2_cox]{get_recalibrate_params_type_2_cox()}} function. Once they are estimated, they are aggregated by the mean. Finally with the type 2 recalibration parameters and the aggregated predictions the type 2 recalibrated predictions are calculated.
+After estimating the recalibration parameters in each of the imputed datasets they are aggregated by their mean to use them to recalibrate the predictions of the model. The type 2 recalibration needs from two parameters \code{S0_type_2} and \code{beta_overall}. These parameters are calculated with the \code{\link[=get_recalibrate_params_type_2_cox]{get_recalibrate_params_type_2_cox()}} function. Once they are estimated, they are aggregated by the mean. Finally the type 2 recalibrated predictions of each imputation are calculated with these parameters, and then averaged over the imputations.
 
 \deqn{S_{0, \text{type 2}}(t)^{exp(\beta_{overall}(\beta \cdot X))}}
 

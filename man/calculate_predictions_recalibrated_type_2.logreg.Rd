@@ -15,9 +15,9 @@
 \item{.progress}{\code{TRUE} to render the progress bar \code{FALSE} otherwise.}
 }
 \value{
-A model with the parameter \code{prediction_type_2} added to \code{predictions_agg} and the parameters \code{S0_type_2} and \code{beta_overall} stored in \code{recal_parameters}
+A model with the parameter \code{prediction_type_2} added to \code{predictions_imp} and \code{predictions_agg}, and the parameters \code{S0_type_2} and \code{beta_overall} stored in \code{recal_parameters}
 \itemize{
-\item \code{predictions_agg}: stores now a new variable \code{prediction_type_2}
+\item \code{predictions_imp} and \code{predictions_agg}: store now a new variable \code{prediction_type_2}
 \item \code{alpha_type_2} and \code{beta_overall} are stored in the \code{recal_parameters}.
 }
 }
@@ -26,7 +26,7 @@ Calculates the type 2 recalibrated predictions for a logistic regression model. 
 
 \deqn{log(\frac{p}{1 - p}) = \alpha + \beta_{overall} \cdot (\beta_0 + \beta_1 \cdot X_1 + \beta_2 \cdot X_2 + \dots + \beta_p \cdot X_p)}
 
-The parameters are estimated deriving a logistic regression model in each of the imputations using the model log-odds as only covariate. The coefficients of the model represent the parameter estimations and they are aggregated using the rubin rules. Then, the recalibrated predictions are calculated using these parameters and the aggregated log-odds.
+The parameters are estimated deriving a logistic regression model in each of the imputations using the model log-odds as only covariate. The coefficients of the model represent the parameter estimations and they are aggregated by their mean. Then, the recalibrated predictions of each imputation are calculated using these parameters, and averaged over the imputations.
 
 \deqn{\frac{1}{1 + e^{(-(\alpha + \beta_{overall}(\beta \cdot X)))}}}
 }
