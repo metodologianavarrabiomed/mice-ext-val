@@ -18,6 +18,7 @@ vignette: >
   %\VignetteIndexEntry{Get Started Logistic Regression}
   %\VignetteEngine{quarto::html}
   %\VignetteEncoding{UTF-8}
+  %\VignetteDepends{mice}
   %\VignetteDepends{gtsummary}
   %\VignetteDepends{kableExtra}
 ---
@@ -31,6 +32,7 @@ The following code snippet lists all the libraries needed to run this report.
 #| warning: false
 #| code-fold: false
 library(MiceExtVal)
+library(mice)
 library(gtsummary)
 library(dplyr)
 library(kableExtra)
@@ -87,18 +89,11 @@ The `MiceExtVal` package is built to integrate seamlessly with workflows that us
 Below, we present a basic example using `mice` to perform multiple imputation. We first construct a predictor matrix, excluding the `id` variable, and then extract the imputed datasets in long format.
 
 ```{r}
-#| include: false
 pred_matrix <- mice::make.predictorMatrix(gusto)
 pred_matrix[, "id"] <- 0
-gusto_imp <- mice::mice(gusto, predictorMatrix = pred_matrix, seed = 123) |>
-  mice::complete("long")
-```
-
-```{r}
-#| eval: false
-pred_matrix <- mice::make.predictorMatrix(gusto)
-pred_matrix[, "id"] <- 0
-gusto_imp <- mice::mice(gusto, predictorMatrix = pred_matrix, seed = 123) |>
+gusto_imp <- mice::mice(
+  gusto, m = 10, predictorMatrix = pred_matrix, seed = 123, printFlag = FALSE
+) |>
   mice::complete("long")
 ```
 
@@ -132,7 +127,7 @@ timi2_model <- timi2_model |>
   MiceExtVal::calculate_predictions(gusto_imp)
 ```
 
-After executing `MiceExtVal::calculate_predictions()`, the model object is updated with additional information derived from the imputed dataset. Specifically, the predicted probabilities are computed for each imputation and stored within the model. In addition, the function calculates aggregated predictions for each patient by pooling results across imputations. An example of these values are shown in @tbl-model-predictions-example. Beyond the predicted probabilities, the model object also includes the linear predictors ($\beta \cdot X$), both at the individual imputation level and as pooled estimates. These represent the raw score from the logistic regression model before applying the inverse logit transformation.
+After executing `MiceExtVal::calculate_predictions()`, the model object is updated with additional information derived from the imputed dataset. Specifically, the predicted probabilities are computed for each imputation and stored within the model. In addition, the function calculates the average prediction of each patient across imputations. An example of these values is shown in @tbl-model-predictions-example. Beyond the predicted probabilities, the model object also includes the linear predictors ($\beta \cdot X$), both in each imputation and averaged. These represent the raw score from the logistic regression model before applying the inverse logit transformation.
 
 This structure—where all relevant prediction outputs are integrated into the model object—allows for a streamlined workflow in which subsequent steps like performance evaluation or recalibration can be carried out with minimal additional input.
 
@@ -175,12 +170,16 @@ auc_res <- sprintf(
 
 The model yields an AUC of `r auc_res`, which indicates a fairly good level of discrimination. As a second key component of model performance, we now assess calibration, which evaluates how closely the predicted probabilities agree with the observed outcomes.
 
+The AUC is calculated in each imputed dataset and pooled with Rubin's rules. All the performance measures of the package follow this approach, as recommended by @wood2015: the performance is evaluated in each imputed dataset and the results are pooled. The average prediction of each patient is not used to evaluate the model, because averaging removes the variability between imputations and can make the performance look better than it is.
+
 Calibration is most commonly visualized using a calibration plot. In the `MiceExtVal` package, generating this plot is a two-step process: first, the calibration data must be computed; then, the plot itself can be created.
 
 To compute the calibration data, the package provides two functions:
 
-* `MiceExtVal::get_calibration_plot_data_prop()` estimates the observed risks using outcome proportions.
+* `MiceExtVal::get_calibration_plot_data_prop()` estimates the observed risks using outcome proportions, with a Wilson confidence interval for multiply imputed data [@lott2020].
 * `MiceExtVal::get_calibration_plot_data_surv()` estimates observed risks using a Kaplan–Meier approach (for survival outcomes).
+
+Both functions divide the patients into groups of predicted risk within each imputed dataset and pool the results of each group.
 
 Since we are validating a logistic regression model with a binary outcome, we use `MiceExtVal::get_calibration_plot_data_prop()`.
 
@@ -207,31 +206,39 @@ timi2_model |>
   clip_axis_plot(limit = 0.35)
 ```
 
-In Figure @fig-timi2-calplot, we observe a well-calibrated model: the predicted risks align closely with the observed outcomes across most deciles of risk. In practice, this level of agreement may be considered sufficient, and no further recalibration would be necessary.
+```{r}
+#| include: false
+gusto_risks <- 100 * c(
+  observed = mean(gusto[["day30"]]),
+  predicted = mean(timi2_model[["predictions_imp"]][["prediction"]])
+)
+```
 
-Another way of measuring the accuracy of the predictions of the model to the observed risk is the Brier score. This score is calculated following
+In @fig-timi2-calplot most of the groups lie below the diagonal: the model overestimates the risk. The mean predicted risk is `r sprintf("%.1f", gusto_risks["predicted"])`%, whereas `r sprintf("%.1f", gusto_risks["observed"])`% of the patients died. Part of this difference is expected, because the model predicts mortality at 42 days and the outcome was recorded at 30 days.
+
+The Brier score measures the overall performance of the model, i.e. the accuracy of its predictions. In each imputed dataset it is calculated as
 
 $$
 BS = \frac{1}{N}\sum^N_{t = 1}(f_t - o_t)^2
 $$
 
-where $N$ is the size of the population, $f_t$ is the model prediction for the patient $t$ and $o_t$ is the observed risk for the patient $t$ in this case $0$ if they suffer no event and $1$ otherwise. In the `MiceExtVal` package we have developed the function `MiceExtVal::calculate_brier_score` that help users to calculate the model brier score.
+where $N$ is the size of the population, $f_t$ is the model prediction for the patient $t$ and $o_t$ is the outcome of the patient $t$, $1$ if the event occurred and $0$ otherwise. The function `MiceExtVal::calculate_brier_score()` calculates the score in each imputed dataset, obtains its standard error by bootstrap, and pools the results with Rubin's rules.
 
 ```{r}
 timi2_model <- timi2_model |>
   MiceExtVal::calculate_brier_score(
-    data = gusto_imp, type = "prediction", n_boot = 100
+    data = gusto_imp, type = "prediction", n_boot = 1000, seed = 123
   )
 
 brier_score <- timi2_model[["results_agg"]] |> dplyr::filter(name == "brier_score")
 
 brier_score_res <- sprintf(
   "%.3f (95%% CI %.3f, %.3f)",
-  brier_score["estimate"], brier_score["lower"], brier_score["upper"]
+  brier_score[["estimate"]], brier_score[["lower"]], brier_score[["upper"]]
 )
 ```
 
-The model yields a brier score of `r brier_score_res` that demonstrait a fair accuracy between the model predictions and the observed risks. However, to fully demonstrate the functionality of the `MiceExtVal` package, we will proceed with recalibrating the model predictions. This allows us to show how recalibration can be implemented when needed and how it affects the model's performance.
+The model yields a Brier score of `r brier_score_res`. As the model overestimates the risk, we will recalibrate it.
 
 ## Model Recalibration
 The MiceExtVal package provides two distinct functions to perform recalibration of model predictions:
@@ -249,7 +256,7 @@ timi2_model <- timi2_model |>
   MiceExtVal::calculate_predictions_recalibrated_type_2(gusto_imp)
 ```
 
-In the previous code snippet, both types of recalibrated predictions were computed simultaneously and stored within the model object. These recalibrated predictions are provided as aggregated values, meaning that each patient receives a single recalibrated risk estimate, pooled across the multiple imputations. The resulting predictions can be seen in @tbl-recal-example.
+In the previous code snippet, both types of recalibrated predictions were computed simultaneously and stored within the model object. The parameters are estimated in each imputed dataset and averaged, and the recalibrated model is then applied to every imputation. The recalibrated predictions are stored in `predictions_imp`, and their average for each patient in `predictions_agg`, as shown in @tbl-recal-example.
 
 In addition to the recalibrated predictions, the corresponding recalibration parameters—such as intercept and slope adjustments—are also saved within the model object. This design ensures that all relevant recalibration outputs are centralized and accessible for further analysis or reporting.
 
@@ -270,6 +277,8 @@ The recalibration parameters obtained for this model are:
 These parameters are automatically stored in the model object after recalibration. If you would like more details about how these recalibrated predictions are computed, please refer to the documentation for each function.
 
 As mentioned earlier, recalibration does not affect model discrimination. This is because all predictions are shifted or scaled uniformly, preserving the model's ability to rank individuals. However, recalibration does affect model calibration, since the predictions are explicitly adjusted to better reflect the observed outcome frequencies in the external cohort.
+
+The type 1 parameter is negative, so that it lowers the risk of all the patients. The $\beta_{\text{overall}}$ parameter of type 2 is close to one, which suggests that updating the intercept is sufficient.
 
 To visualize the effect of recalibration, we generate calibration plots using the same plotting functions introduced earlier. The only difference is specifying the type of recalibrated predictions we wish to plot. The following code snippet demonstrates how to generate calibration plots for both Type 1 and Type 2 recalibrated predictions.
 
@@ -301,15 +310,15 @@ timi2_model |>
   clip_axis_plot(limit = 0.35)
 ```
 
-Even though the AUC does not change with the model recalibration the Brier score does change. The predictions should be more accurate to the observed risk after this recalibrations and therefore we should obtain better Brier scores.
+Even though the AUC does not change with the model recalibration the Brier score does change. The improvement is usually small when the outcome is infrequent, because the score is dominated by the patients without the event.
 
 ```{r}
 timi2_model <- timi2_model |>
   MiceExtVal::calculate_brier_score(
-    data = gusto_imp, type = "prediction_type_1", n_boot = 100
+    data = gusto_imp, type = "prediction_type_1", n_boot = 1000, seed = 123
   ) |>
   MiceExtVal::calculate_brier_score(
-    data = gusto_imp, type = "prediction_type_2", n_boot = 100
+    data = gusto_imp, type = "prediction_type_2", n_boot = 1000, seed = 123
   )
 
 brier_score_type_1 <- timi2_model[["results_agg"]] |> 
@@ -317,9 +326,9 @@ brier_score_type_1 <- timi2_model[["results_agg"]] |>
 
 brier_score_type_1_res <- sprintf(
   "%.3f (95%% CI %.3f, %.3f)",
-  brier_score_type_1["estimate"],
-  brier_score_type_1["lower"],
-  brier_score_type_1["upper"]
+  brier_score_type_1[["estimate"]],
+  brier_score_type_1[["lower"]],
+  brier_score_type_1[["upper"]]
 )
 
 brier_score_type_2 <- timi2_model[["results_agg"]] |> 
@@ -327,20 +336,20 @@ brier_score_type_2 <- timi2_model[["results_agg"]] |>
 
 brier_score_type_2_res <- sprintf(
   "%.3f (95%% CI %.3f, %.3f)",
-  brier_score_type_2["estimate"],
-  brier_score_type_2["lower"],
-  brier_score_type_2["upper"]
+  brier_score_type_2[["estimate"]],
+  brier_score_type_2[["lower"]],
+  brier_score_type_2[["upper"]]
 )
 ```
 
-The model obtains a Brier score of `r brier_score_type_1_res` for the type 1 recalibration and `r brier_score_type_2_res` for the type 2 recalibration technique. The results are pretty similar to the original model predictions Brier score `r brier_score_res`. This results are aligned to the good calibration of the original model predictions.
+The model obtains a Brier score of `r brier_score_type_1_res` for the type 1 recalibration and `r brier_score_type_2_res` for the type 2 recalibration technique. The results are very similar to the Brier score of the original model, `r brier_score_res`. The Brier score is not a sensitive measure of calibration, and it does not replace the calibration plot.
 
 # Comparing models
 External validation is often performed not only to assess the performance of a single model, but also to compare multiple models within the same external cohort. This comparison can help determine which model performs best overall or within specific subgroups of interest.
 
 In the previous sections, we demonstrated how to externally validate a single model using the MiceExtVal package. However, the package also includes functionality to facilitate comparisons between models, whether they differ in structure or are applied to different subgroups.
 
-As an example, in this section we stratify the validation of the TIMI-II model by gender, comparing its performance separately for men and women patients. To do this, we need to define two distinct model objects—one for men and one for women. Although both models share the same formula, they must be created separately to allow storage and comparison of their respective results.
+As an example, in this section we stratify the validation of the TIMI-II model by sex, comparing its performance separately for men and women patients. To do this, we need to define two distinct model objects—one for men and one for women. Although both models share the same formula, they must be created separately to allow storage and comparison of their respective results.
 
 ```{r}
 timi2_model_men <- MiceExtVal::mv_model_logreg(
@@ -360,7 +369,7 @@ gusto_imp_men <- gusto_imp |> dplyr::filter(sex == 0)
 gusto_imp_women <- gusto_imp |> dplyr::filter(sex == 1)
 ```
 
-With the stratified cohorts and models defined, we can now calculate the performance results for each group. It is important to note that each model is evaluated using the corresponding subcohort. Specifically, the model `timi2_model_men` will only store and evaluate results from the `gusto_imp_men` subcohort, which includes only men patients. Similarly, the model for women will evaluate only the data from the `gusto_imp_women` subcohort. This ensures that the models are validated on the appropriate subset of the cohort, allowing for a fair comparison of performance between the genders.
+With the stratified cohorts and models defined, we can now calculate the performance results for each group. It is important to note that each model is evaluated using the corresponding subcohort. Specifically, the model `timi2_model_men` will only store and evaluate results from the `gusto_imp_men` subcohort, which includes only men patients. Similarly, the model for women will evaluate only the data from the `gusto_imp_women` subcohort. This ensures that the models are validated on the appropriate subset of the cohort, allowing a comparison of performance between the sexes.
 
 ```{r}
 timi2_model_men <- timi2_model_men |>
@@ -369,13 +378,13 @@ timi2_model_men <- timi2_model_men |>
   MiceExtVal::calculate_predictions_recalibrated_type_2(gusto_imp_men) |>
   MiceExtVal::calculate_auc(gusto_imp_men) |>
   MiceExtVal::calculate_brier_score(
-    data = gusto_imp_men, type = "prediction", n_boot = 100
+    data = gusto_imp_men, type = "prediction", n_boot = 1000, seed = 123
   ) |>
   MiceExtVal::calculate_brier_score(
-    data = gusto_imp_men, type = "prediction_type_1", n_boot = 100
+    data = gusto_imp_men, type = "prediction_type_1", n_boot = 1000, seed = 123
   ) |>
   MiceExtVal::calculate_brier_score(
-    data = gusto_imp_men, type = "prediction_type_2", n_boot = 100
+    data = gusto_imp_men, type = "prediction_type_2", n_boot = 1000, seed = 123
   )
 
 timi2_model_women <- timi2_model_women |>
@@ -384,13 +393,13 @@ timi2_model_women <- timi2_model_women |>
   MiceExtVal::calculate_predictions_recalibrated_type_2(gusto_imp_women) |>
   MiceExtVal::calculate_auc(gusto_imp_women) |>
   MiceExtVal::calculate_brier_score(
-    data = gusto_imp_women, type = "prediction", n_boot = 100
+    data = gusto_imp_women, type = "prediction", n_boot = 1000, seed = 123
   ) |>
   MiceExtVal::calculate_brier_score(
-    data = gusto_imp_women, type = "prediction_type_1", n_boot = 100
+    data = gusto_imp_women, type = "prediction_type_1", n_boot = 1000, seed = 123
   ) |>
   MiceExtVal::calculate_brier_score(
-    data = gusto_imp_women, type = "prediction_type_2", n_boot = 100
+    data = gusto_imp_women, type = "prediction_type_2", n_boot = 1000, seed = 123
   )
 ```
 
@@ -416,7 +425,7 @@ This will allow the function to overlay calibration plots for both models on the
 #| message: false
 #| warning: false
 #| layout-ncol: 2
-#|
+
 MiceExtVal::get_stratified_calibration_plot_prop(
   data = gusto_imp,
   n_groups = 10,
@@ -471,7 +480,7 @@ dplyr::bind_rows(
 
 In the following example, we generate a single strat, labeled `Overall`, that combines the data from both models, one for men and one for women. This allows us to compare the performance of the two stratified models in a single forest plot.
 
-Note that we have removed the legend from the plot, as we only have one strat. Since the legend would be redundant in this case, we have opted to exclude it. It's worth noting that, as with any other `ggplot2` plot, the forest plot can be further customized. You can modify it in any way, such as by reintroducing the legend, adjusting colors, or tweaking other visual elements to fit your needs.
+By default the forest plot is a `gt` table with the plots embedded. For printed documents, `output = "ggplot"` returns a `ggplot2` object, which can be customized as any other plot.
 
 ```{r}
 #| fig-height: 2
@@ -480,7 +489,7 @@ MiceExtVal::get_forestplot_data(
   strat = "Overall", type = "auc",
   `TIMI-II Men` = timi2_model_men, `TIMI-II Women` = timi2_model_women
 ) |>
-  MiceExtVal::get_forestplot(center = 0.75, digits = 2)
+  MiceExtVal::get_forestplot(center = 0.75, digits = 2, output = "ggplot")
 ```
 
 Finally, both concepts can be combined to generate a forest plot that compares multiple models across multiple strata. The following example demonstrates how to compare the general model with its stratified validation, allowing a side-by-side comparison of model performance across different subgroups and the overall cohort.
@@ -531,7 +540,7 @@ data <- dplyr::bind_rows(
 data |>
   MiceExtVal::get_forestplot(
     center = mean(data[["estimate"]]),
-    digit = 2,
+    digits = 3,
     axis.text.x = ggplot2::element_text(size = 25)
   )
 ```
