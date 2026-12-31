@@ -1,10 +1,10 @@
 # MiceExtVal
 
-External model validation is a necessary step in the implementation of risk prediction models in real life situations. There is an overabundance of models that are not really tested in environments other than their development. To aknowledge that a model will perform properly in different environments we need to perform external validations in them.
+External validation is a necessary step before a prediction model is used in practice. Many models have never been evaluated outside the population in which they were developed, so that their performance in other settings is unknown.
 
-Simultanously, the majority of the availabe datasets for external validation will come from electronic health records (EHR) resulting in datasets with missing information. One of the most recommended techniques to reduce the BIAS produced by the missing values is the multiple imputation.
+The data available for an external validation often come from electronic health records and have missing values. Multiple imputation is one of the recommended methods to handle them, but it turns every step of the validation into a set of analyses whose results have to be combined.
 
-The package `MiceExtVal` helps to create workflows to externally validate logistic regression and Cox models among a multiple imputed dataset. The package helps users to generate the multiple imputation workflow properly while maintaining a common syntax for both models.
+`MiceExtVal` provides a workflow to externally validate published logistic regression and Cox models in multiply imputed data, with a common syntax for both types of models. The performance is evaluated in each imputed dataset and the results are pooled. The package calculates discrimination, calibration and Brier score, recalibrates the models to the new population, and compares several models or strata.
 
 ![Flow diagram for the multiple imputation by chained equations methodology](man/figures/mermaid_diagram_1.svg)
 
@@ -16,7 +16,7 @@ You can install the development version of `MiceExtVal` from [GitHub](https://gi
 # install.packages("devtools")
 devtools::install_github("metodologianavarrabiomed/mice-ext-val")
 
-# alternativelly you can use the `pak` package
+# alternatively you can use the `pak` package
 # install.packages("pak")
 pak::pkg_install("metodologianavarrabiomed/mice-ext-val")
 ```
